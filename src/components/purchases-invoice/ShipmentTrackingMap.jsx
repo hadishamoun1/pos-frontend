@@ -272,7 +272,10 @@ function RefreshIcon() {
 // onOpenInvoice(invoiceId): given when embedded in the Purchase Invoice page
 // (switches back to the invoice view). On the standalone /shipment-tracking
 // page it's absent, so "Open Invoice" navigates to the purchase page instead.
-export default function ShipmentTrackingMap({ onOpenInvoice } = {}) {
+// focusShipmentId: select this shipment once the list loads (the purchase
+// invoice's "Show on Map" button) — a ShipsGo shipment id, or
+// `vessel-<invoiceId>` for vessel-tracked invoices.
+export default function ShipmentTrackingMap({ onOpenInvoice, focusShipmentId = null } = {}) {
   const navigate = useNavigate();
   const openInvoice = (invoiceId) => {
     if (!invoiceId) return;
@@ -405,6 +408,31 @@ export default function ShipmentTrackingMap({ onOpenInvoice } = {}) {
   }, [shipments, showCompleted]);
 
   const completedCount = shipments.length - visibleShipments.length;
+
+  // "Show on Map": once the list is in, select that shipment — making sure no
+  // filter hides it — and scroll its card into view.
+  const focusedRef = useRef(null);
+  const [focusMissing, setFocusMissing] = useState(false);
+  useEffect(() => {
+    if (!focusShipmentId || loading || focusedRef.current === focusShipmentId) return;
+    focusedRef.current = focusShipmentId;
+    const target = shipments.find((s) => String(s.id) === String(focusShipmentId));
+    if (!target) {
+      setFocusMissing(true);
+      return;
+    }
+    setFocusMissing(false);
+    setSearch("");
+    setStatusFilter("all");
+    if (target.linkedInvoice?.status === "Recieved") setShowCompleted(true);
+    selectShipment(target.id);
+    setTimeout(() => {
+      document
+        .querySelector(`[data-ship-id="${CSS.escape(String(target.id))}"]`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 50);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusShipmentId, loading, shipments.length]);
 
   useEffect(() => {
     if (!showCompleted) return;
@@ -649,6 +677,13 @@ export default function ShipmentTrackingMap({ onOpenInvoice } = {}) {
                 </div>
               ))}
 
+            {!loading && focusMissing && (
+              <div className="ship-track-empty ship-track-error">
+                <div className="ship-track-empty-title">This invoice's shipment isn't on the list</div>
+                <p>ShipsGo didn't return it — it may have been removed there. Try Refresh, or re-track it from the invoice.</p>
+              </div>
+            )}
+
             {!loading && error && (
               <div className="ship-track-empty ship-track-error">
                 <div className="ship-track-empty-title">Couldn't load shipments</div>
@@ -686,6 +721,7 @@ export default function ShipmentTrackingMap({ onOpenInvoice } = {}) {
                 return (
                   <article
                     key={s.id}
+                    data-ship-id={String(s.id)}
                     className={`ship-track-card${selectedId === s.id ? " selected" : ""}${isMute ? " disabled" : ""}`}
                     onClick={() => selectShipment(s.id)}
                     role="button"

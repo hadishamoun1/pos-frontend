@@ -127,6 +127,9 @@ const PurchasesInvoicePage = () => {
   const [vesselName, setVesselName] = useState("");
   const [vesselImo, setVesselImo] = useState(null);
   const [vesselMmsi, setVesselMmsi] = useState(null);
+  // "Show on Map": which shipment the Shipment Tracking view should select
+  // (ShipsGo shipment id, or `vessel-<invoiceId>` for vessel tracking).
+  const [mapFocusId, setMapFocusId] = useState(null);
   const [vesselNavStatus, setVesselNavStatus] = useState(null);
   const [vesselSpeedKnots, setVesselSpeedKnots] = useState(null);
   const [vesselArrivedAtPort, setVesselArrivedAtPort] = useState(null);
@@ -1774,7 +1777,10 @@ return (
             <input
               type="checkbox"
               checked={orderColumnToggle}
-              onChange={() => setOrderColumnToggle((v) => !v)}
+              onChange={() => {
+                setMapFocusId(null); // opened by hand: no shipment pre-selected
+                setOrderColumnToggle((v) => !v);
+              }}
             />
             <span className="pi-column-toggle-slider" />
           </label>
@@ -1796,7 +1802,9 @@ return (
 
       {orderColumnToggle ? (
         <ShipmentTrackingMap
+          focusShipmentId={mapFocusId}
           onOpenInvoice={(id) => {
+            setMapFocusId(null);
             setOrderColumnToggle(false); // back to the invoice view
             setSelectedInvoiceId(id);
           }}
@@ -1925,6 +1933,23 @@ return (
             title="Every purchase of an item — supplier, price, cost and date"
           >
             Item Purchase History
+          </button>
+
+          <button
+            type="button"
+            className="view-jv-button"
+            disabled={!selectedInvoiceId || !(shipsgoShipmentId || vesselImo || vesselMmsi)}
+            onClick={() => {
+              setMapFocusId(shipsgoShipmentId ? String(shipsgoShipmentId) : `vessel-${selectedInvoiceId}`);
+              setOrderColumnToggle(true);
+            }}
+            title={
+              shipsgoShipmentId || vesselImo || vesselMmsi
+                ? "Show this invoice's shipment on the Shipment Tracking map"
+                : "This invoice isn't tracked yet — use Track Shipment / Track Vessel first"
+            }
+          >
+            Show on Map
           </button>
 
           <button
