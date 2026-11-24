@@ -189,6 +189,20 @@ function transformGeoJson(geojson) {
   return { routePositions, portMarkers, currentPos, vesselName, vesselImo };
 }
 
+// Where to fly when a shipment is selected: the vessel if it's sailing,
+// otherwise the last port on its route (waiting at port, transshipping, or
+// arrived have no live position), otherwise the end of the route line.
+function focusPosOf(geo) {
+  if (!geo) return null;
+  if (geo.currentPos) return geo.currentPos;
+  if (geo.portMarkers?.length) return geo.portMarkers[geo.portMarkers.length - 1].pos;
+  if (geo.routePositions?.length) return geo.routePositions[geo.routePositions.length - 1];
+  return null;
+}
+
+const EMPTY_GEO = { routePositions: [], portMarkers: [], currentPos: null, vesselName: null, vesselImo: null };
+const GEO_CONCURRENCY = 4;
+
 function shipIcon(status, active) {
   const color = STATUS_COLOR[status] || STATUS_COLOR.mute;
   return L.divIcon({
@@ -277,13 +291,68 @@ export default function ShipmentTrackingMap({ onOpenInvoice } = {}) {
   const [showCompleted, setShowCompleted] = useState(false);
   const markerRefs = useRef({});
   const cancelledRef = useRef(false);
+  // Bumped on every (re)load so a previous load's position requests stop
+  // writing into the new list.
+  const loadRunRef = useRef(0);
+  const geoQueueRef = useRef([]);
+  const geoActiveRef = useRef(0);
+  const geoRequestedRef = useRef(new Set());
 
-  const fetchShipments = useCallback(async () => {
+  const setGeo = (id, patch) =>
+    setShipments((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+
+  // Loads one shipment's route/position. Returns the geo (or null on failure).
+  const loadGeo = useCallback(async (id, run) => {
+    setGeo(id, { geoStatus: "loading" });
+    try {
+      const geoRes = await axiosClient.get(`/shipsgo/shipments/${id}/geojson`);
+      const geo = transformGeoJson(geoRes.data?.geojson);
+      if (run === loadRunRef.current && !cancelledRef.current) setGeo(id, { geo, geoStatus: "ok" });
+      return geo;
+    } catch {
+      if (run === loadRunRef.current && !cancelledRef.current) setGeo(id, { geoStatus: "error" });
+      return null;
+    }
+  }, []);
+
+  // Small worker pool: at most GEO_CONCURRENCY position requests at a time.
+  const pumpGeoQueue = useCallback(
+    (run) => {
+      while (geoActiveRef.current < GEO_CONCURRENCY && geoQueueRef.current.length) {
+        const id = geoQueueRef.current.shift();
+        geoActiveRef.current++;
+        loadGeo(id, run).finally(() => {
+          if (run !== loadRunRef.current || cancelledRef.current) return; // a newer load took over
+          geoActiveRef.current--;
+          pumpGeoQueue(run);
+        });
+      }
+    },
+    [loadGeo],
+  );
+
+  const enqueueGeo = useCallback(
+    (ids) => {
+      for (const id of ids) {
+        if (geoRequestedRef.current.has(id)) continue;
+        geoRequestedRef.current.add(id);
+        geoQueueRef.current.push(id);
+      }
+      pumpGeoQueue(loadRunRef.current);
+    },
+    [pumpGeoQueue],
+  );
+
+  const fetchShipments = useCallback(async ({ fresh = false } = {}) => {
+    const run = ++loadRunRef.current;
+    geoQueueRef.current = [];
+    geoActiveRef.current = 0;
+    geoRequestedRef.current = new Set();
     setLoading(true);
     setError(null);
     try {
       const [{ data }, linksRes, vesselLinksRes] = await Promise.all([
-        axiosClient.get("/shipsgo/shipments", { params: { take: 100 } }),
+        axiosClient.get("/shipsgo/shipments", { params: { take: 100, ...(fresh ? { fresh: true } : {}) } }),
         // Best-effort — invoices not linking to this shipment yet (or the
         // user lacking purchases.view) shouldn't break the tracking page.
         axiosClient.get("/purchase-invoices/shipment-links").catch(() => ({ data: [] })),
@@ -297,30 +366,29 @@ export default function ShipmentTrackingMap({ onOpenInvoice } = {}) {
         (linksRes.data || []).map((l) => [String(l.shipsgoShipmentId), l])
       );
 
-      const withGeo = await Promise.all(
-        raw.map(async (s) => {
-          let geo = { routePositions: [], portMarkers: [], currentPos: null, vesselName: null, vesselImo: null };
-          try {
-            const geoRes = await axiosClient.get(`/shipsgo/shipments/${s.id}/geojson`);
-            geo = transformGeoJson(geoRes.data?.geojson);
-          } catch {
-            // leave the empty defaults — this shipment just won't be plotted
-          }
-          return { ...s, geo, linkedInvoice: linkByShipmentId.get(String(s.id)) || null };
-        })
-      );
+      // Show the list straight away; routes/positions fill in afterwards.
+      const list = raw.map((s) => ({
+        ...s,
+        geo: EMPTY_GEO,
+        geoStatus: "pending",
+        linkedInvoice: linkByShipmentId.get(String(s.id)) || null,
+      }));
+      const vesselShipments = (vesselLinksRes.data || []).map((v) => ({ ...vesselToShipment(v), geoStatus: "ok" }));
 
-      const vesselShipments = (vesselLinksRes.data || []).map(vesselToShipment);
+      if (cancelledRef.current || run !== loadRunRef.current) return;
+      setShipments([...list, ...vesselShipments]);
+      setLoading(false);
 
-      if (!cancelledRef.current) setShipments([...withGeo, ...vesselShipments]);
+      // In-transit first; completed ones only once "Show completed" is on.
+      const active = list.filter((s) => s.linkedInvoice?.status !== "Recieved");
+      enqueueGeo(active.map((s) => s.id));
     } catch (e) {
-      if (!cancelledRef.current) {
+      if (!cancelledRef.current && run === loadRunRef.current) {
         setError(e?.response?.data?.message || e.message || "Failed to load shipments from ShipsGo");
+        setLoading(false);
       }
-    } finally {
-      if (!cancelledRef.current) setLoading(false);
     }
-  }, []);
+  }, [enqueueGeo]);
 
   useEffect(() => {
     cancelledRef.current = false;
@@ -337,6 +405,12 @@ export default function ShipmentTrackingMap({ onOpenInvoice } = {}) {
   }, [shipments, showCompleted]);
 
   const completedCount = shipments.length - visibleShipments.length;
+
+  useEffect(() => {
+    if (!showCompleted) return;
+    enqueueGeo(shipments.filter((s) => s.geoStatus === "pending").map((s) => s.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showCompleted, shipments.length]);
 
   const searchedShipments = useMemo(() => {
     if (!searchTerm) return visibleShipments;
@@ -375,10 +449,21 @@ export default function ShipmentTrackingMap({ onOpenInvoice } = {}) {
   };
 
   const selectedShipment = shipments.find((s) => s.id === selectedId) || null;
-  const flyTarget = selectedShipment?.geo?.currentPos || null;
+  const flyTarget = focusPosOf(selectedShipment?.geo);
 
+  // Selecting always works: a shipment whose route hasn't loaded (or failed)
+  // is fetched right away, ahead of the background queue.
   const selectShipment = (id) => {
-    setSelectedId((prev) => (prev === id ? null : id));
+    if (selectedId === id) {
+      setSelectedId(null);
+      return;
+    }
+    setSelectedId(id);
+    const s = shipments.find((x) => x.id === id);
+    if (s && s.geoStatus !== "ok" && s.geoStatus !== "loading" && s.source !== "vessel") {
+      geoRequestedRef.current.add(id);
+      loadGeo(id, loadRunRef.current);
+    }
     const marker = markerRefs.current[id];
     if (marker) marker.openPopup();
   };
@@ -447,7 +532,7 @@ export default function ShipmentTrackingMap({ onOpenInvoice } = {}) {
           {showCompleted ? "Hide" : "Show"} completed
           {completedCount > 0 ? ` (${completedCount})` : ""}
         </button>
-        <button type="button" className="ship-track-refresh" onClick={fetchShipments} disabled={loading}>
+        <button type="button" className="ship-track-refresh" onClick={() => fetchShipments({ fresh: true })} disabled={loading}>
           <RefreshIcon />
           {loading ? "Refreshing…" : "Refresh"}
         </button>
@@ -568,7 +653,7 @@ export default function ShipmentTrackingMap({ onOpenInvoice } = {}) {
               <div className="ship-track-empty ship-track-error">
                 <div className="ship-track-empty-title">Couldn't load shipments</div>
                 <p>{error}</p>
-                <button type="button" className="ship-track-retry" onClick={fetchShipments}>
+                <button type="button" className="ship-track-retry" onClick={() => fetchShipments({ fresh: true })}>
                   <RefreshIcon /> Try again
                 </button>
               </div>
@@ -602,11 +687,11 @@ export default function ShipmentTrackingMap({ onOpenInvoice } = {}) {
                   <article
                     key={s.id}
                     className={`ship-track-card${selectedId === s.id ? " selected" : ""}${isMute ? " disabled" : ""}`}
-                    onClick={() => !isMute && s.geo.currentPos && selectShipment(s.id)}
-                    role={!isMute && s.geo.currentPos ? "button" : undefined}
-                    tabIndex={!isMute && s.geo.currentPos ? 0 : undefined}
+                    onClick={() => selectShipment(s.id)}
+                    role="button"
+                    tabIndex={0}
                     onKeyDown={(e) => {
-                      if ((e.key === "Enter" || e.key === " ") && !isMute && s.geo.currentPos) {
+                      if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
                         selectShipment(s.id);
                       }
@@ -642,7 +727,12 @@ export default function ShipmentTrackingMap({ onOpenInvoice } = {}) {
                       </div>
                     )}
                     <div className="ship-track-card-bottom">
-                      <div className={`ship-track-eta ${status}`}>{etaLabel(s)}</div>
+                      <div className={`ship-track-eta ${status}`}>
+                        {etaLabel(s)}
+                        {s.geoStatus === "loading" && <span className="ship-track-geo-note"> · locating…</span>}
+                        {s.geoStatus === "error" && <span className="ship-track-geo-note"> · map unavailable (click to retry)</span>}
+                        {s.geoStatus === "ok" && !focusPosOf(s.geo) && <span className="ship-track-geo-note"> · no position yet</span>}
+                      </div>
                       {s.linkedInvoice?.invoiceId && (
                         <button
                           type="button"
