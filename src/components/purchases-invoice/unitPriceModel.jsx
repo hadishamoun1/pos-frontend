@@ -164,6 +164,14 @@ export default function UnitPriceModal({
     return flat.filter((a) => normalizeAccNo(a.accountNumber).startsWith("221"));
   }, [accounts, flattenAccounts]);
 
+  // kind check: the tree also holds customers/suppliers, whose id isn't an account id
+  const taxAccounts146 = useMemo(() => {
+    const flat = flattenAccounts(accounts || []);
+    return flat.filter(
+      (a) => a.kind === "account" && normalizeAccNo(a.accountNumber).startsWith("146")
+    );
+  }, [accounts, flattenAccounts]);
+
   const loadDefaults = useCallback(async () => {
     try {
       const { data } = await axiosClient.get(`/purchase-invoice-setting`);
@@ -382,7 +390,8 @@ export default function UnitPriceModal({
           taxAccounts2233.find((a) => Number(a.id) === Number(id)) ??
           taxAccounts181.find((a) => Number(a.id) === Number(id)) ??
           taxAccounts53.find((a) => Number(a.id) === Number(id)) ??
-          taxAccounts221.find((a) => Number(a.id) === Number(id));
+          taxAccounts221.find((a) => Number(a.id) === Number(id)) ??
+          taxAccounts146.find((a) => Number(a.id) === Number(id));
 
         copy[i].supplierOfTaxType = "account";
         copy[i].taxAccountId = Number.isFinite(id) ? id : null;
@@ -403,7 +412,7 @@ export default function UnitPriceModal({
   const handleAccNbInput = useCallback((i, typed) => {
     const normalized = normalizeAccNo(typed);
 
-    const allTaxAccounts = [...taxAccounts4619, ...taxAccounts2233, ...taxAccounts181, ...taxAccounts53, ...taxAccounts221];
+    const allTaxAccounts = [...taxAccounts4619, ...taxAccounts2233, ...taxAccounts181, ...taxAccounts53, ...taxAccounts221, ...taxAccounts146];
     const matched = normalized
       ? allTaxAccounts.find((a) => normalizeAccNo(a.accountNumber) === normalized)
       : null;
@@ -435,7 +444,7 @@ export default function UnitPriceModal({
       copy[i] = row;
       return copy;
     });
-  }, [taxAccounts4619, taxAccounts2233, taxAccounts181, taxAccounts53, normalizeAccNo]);
+  }, [taxAccounts4619, taxAccounts2233, taxAccounts181, taxAccounts53, taxAccounts221, taxAccounts146, normalizeAccNo]);
 
   // ✅ When saving, send only what backend expects (keep extra UI fields if you want, backend ignores them)
   const save = () => {
@@ -749,6 +758,14 @@ export default function UnitPriceModal({
 
                       <optgroup label="221 Accounts">
                         {taxAccounts221.map((a) => (
+                          <option key={`acc:${a.id}`} value={`acc:${a.id}`}>
+                            {a.accountNumber} – {a.accountName}
+                          </option>
+                        ))}
+                      </optgroup>
+
+                      <optgroup label="146 Accounts">
+                        {taxAccounts146.map((a) => (
                           <option key={`acc:${a.id}`} value={`acc:${a.id}`}>
                             {a.accountNumber} – {a.accountName}
                           </option>
