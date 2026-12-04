@@ -407,6 +407,8 @@ export default function CashCollectionsPage() {
   const printFrameRef = useRef(null);
 
   const [previewOpen, setPreviewOpen] = useState(false);
+  // Who (if anyone) is in Create Receivable right now — updated live.
+  const [receivableLock, setReceivableLock] = useState(null);
   const [previewHtml, setPreviewHtml] = useState("");
   const [previewDraft, setPreviewDraft] = useState(null);
   const previewFiltersRef = useRef(null);
@@ -897,8 +899,16 @@ function buildDraftFromFilteredRows(allRows) {
     buildPreview,
   };
   useEffect(() => {
+    axiosClient
+      .get("/cash-collections/receivable-lock")
+      .then((res) => setReceivableLock(res.data || null))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     const socket = createSocket();
     let timer = null;
+    socket.on("cashCollections:receivableLock", (lock) => setReceivableLock(lock || null));
     socket.on("cashCollections:changed", (evt) => {
       clearTimeout(timer);
       // A burst of changes (e.g. several rows posted at once) reloads once.
@@ -916,6 +926,7 @@ function buildDraftFromFilteredRows(allRows) {
     return () => {
       clearTimeout(timer);
       socket.off("cashCollections:changed");
+      socket.off("cashCollections:receivableLock");
       socket.disconnect();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -952,6 +963,7 @@ function buildDraftFromFilteredRows(allRows) {
         fontScale={1.35}
         prefillDraft={previewDraft}
         receivablesRoute="/recivables"
+        receivableLock={receivableLock}
       />
 
       <div className="cc-header">

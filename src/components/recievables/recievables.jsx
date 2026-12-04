@@ -11,6 +11,16 @@ import StatementModal from "../pos-system/Components/StatementModal";
 import { hasPerm } from "../auth/authz";
 import { isPastEditWindow, useEditLockEnabled } from "../hooks/useEditLock";
 import { useNavigate, useLocation } from "react-router-dom";
+import {
+  LOCK_HEARTBEAT_MS,
+  acquireReceivableLock,
+  cancelReceivableLockRelease,
+  heartbeatReceivableLock,
+  lockErrorMessage,
+  releaseReceivableLock,
+  releaseReceivableLockOnUnload,
+  scheduleReceivableLockRelease,
+} from "../cash-collection/receivableLock";
 import DailyReceivablesModal from "./DailyReceivablesModal";
 import { useTranslation } from "../hooks/useTranslation";
 
@@ -58,6 +68,9 @@ const AccountingPage = () => {
 
   // ✅ incoming draft from CashCollections preview
   const [incomingDraft, setIncomingDraft] = useState(null);
+  // Create Receivable lock held by this tab while the draft form is open.
+  const [lockToken, setLockToken] = useState(null);
+  const lockLostRef = useRef(null);
 
   const canCreate = hasPerm("recievables.create");
   const canUpdate = hasPerm("recievables.update");
@@ -245,8 +258,23 @@ const AccountingPage = () => {
       return;
     }
 
-    setIncomingDraft(draft);
-    setIsNewModalOpen(true);
+    // The Cash Collections button takes the lock before coming here; if this
+    // draft somehow arrived without one, take it now (or refuse).
+    const openWithLock = async () => {
+      let token = draft.lockToken || null;
+      if (!token) {
+        try {
+          token = await acquireReceivableLock();
+        } catch (e) {
+          setNotification({ type: "error", message: lockErrorMessage(e) });
+          return;
+        }
+      }
+      setLockToken(token);
+      setIncomingDraft(draft);
+      setIsNewModalOpen(true);
+    };
+    openWithLock();
 
     try {
       sessionStorage.removeItem(DRAFT_KEY);
@@ -257,6 +285,41 @@ const AccountingPage = () => {
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // run once on mount
+
+  // Keep the Create Receivable lock alive while the form is open; release it
+  // when leaving (delayed + cancellable, see scheduleReceivableLockRelease).
+  const endReceivableLock = () => {
+    if (!lockToken) return;
+    releaseReceivableLock(lockToken);
+    setLockToken(null);
+  };
+
+  lockLostRef.current = (message) => {
+    setLockToken(null);
+    closeNewModal();
+    navigate("/cash-collections", { state: { fromReceivables: true, error: message } });
+  };
+
+  useEffect(() => {
+    if (!lockToken) return;
+    cancelReceivableLockRelease(lockToken);
+
+    const beat = () =>
+      heartbeatReceivableLock(lockToken).catch((e) => {
+        if (e?.response?.status === 409) lockLostRef.current?.(lockErrorMessage(e));
+      });
+    beat();
+    const id = setInterval(beat, LOCK_HEARTBEAT_MS);
+
+    const onUnload = () => releaseReceivableLockOnUnload(lockToken);
+    window.addEventListener("pagehide", onUnload);
+
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("pagehide", onUnload);
+      scheduleReceivableLockRelease(lockToken);
+    };
+  }, [lockToken]);
 
   const formatRows = (rows) =>
     (rows || []).map((v) => ({
@@ -677,6 +740,7 @@ const AccountingPage = () => {
         {isNewModalOpen && (
           <NewRecordModal
             onClose={() => {
+              endReceivableLock();
               closeNewModal();
               // Opened from Cash Collections: Cancel goes straight back too.
               if (incomingDraft) navigate("/cash-collections", { state: { fromReceivables: true } });
@@ -684,6 +748,7 @@ const AccountingPage = () => {
             onFailed={
               incomingDraft
                 ? (message, created) => {
+                    endReceivableLock();
                     closeNewModal();
                     navigate("/cash-collections", {
                       state: {
@@ -696,6 +761,7 @@ const AccountingPage = () => {
                 : undefined
             }
             onSave={(created) => {
+              endReceivableLock();
               closeNewModal();
               // Opened from Cash Collections' "create receivable": go straight back.
               if (incomingDraft) {

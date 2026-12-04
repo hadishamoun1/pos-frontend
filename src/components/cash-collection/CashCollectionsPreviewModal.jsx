@@ -1,6 +1,7 @@
 // src/components/cash-collection/ViewCashflowModal.jsx
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { acquireReceivableLock, lockErrorMessage, lockedByText } from "./receivableLock";
 
 // ✅ MUST MATCH NewRecordModal
 const DRAFT_KEY = "__receivables_create_draft__";
@@ -92,9 +93,13 @@ export default function ViewCashflowModal({
   // ✅ draft + route
   prefillDraft = null,
   receivablesRoute = "/recievables",
+
+  // Create Receivable lock status (live, from CashCollectionsPage)
+  receivableLock = null,
 }) {
   const iframeRef = useRef(null);
   const navigate = useNavigate();
+  const [acquiring, setAcquiring] = useState(false);
 
   const viewHtml = useMemo(() => {
     return injectViewFontCss(html, { fontScale, fontPx });
@@ -116,7 +121,7 @@ export default function ViewCashflowModal({
 
   if (!open) return null;
 
-  const goCreateReceivable = () => {
+  const goCreateReceivable = async () => {
     const draft = normalizeToDraftShape(prefillDraft);
 
     if (!draft || !draft.rows?.length) {
@@ -134,12 +139,27 @@ export default function ViewCashflowModal({
       return;
     }
 
+    // Only one tab at a time may be in Create Receivable.
+    let lockToken;
+    setAcquiring(true);
     try {
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      lockToken = await acquireReceivableLock();
+    } catch (e) {
+      alert(lockErrorMessage(e));
+      return;
+    } finally {
+      setAcquiring(false);
+    }
+
+    const withLock = { ...draft, lockToken };
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify(withLock));
     } catch {}
 
-    navigate(receivablesRoute, { state: { draft } });
+    navigate(receivablesRoute, { state: { draft: withLock } });
   };
+
+  const locked = !!receivableLock?.locked;
 
   return (
     <div className="view-cashflow-modal-overlay" onMouseDown={onClose}>
@@ -148,8 +168,18 @@ export default function ViewCashflowModal({
           <div className="view-cashflow-modal-title">{title}</div>
 
           <div className="view-cashflow-modal-actions">
-            <button className="btn" onClick={goCreateReceivable}>
-              Create Receivable
+            {locked && (
+              <span className="view-cashflow-lock-note" title="Only one user at a time can create receivables">
+                🔒 {lockedByText(receivableLock)}
+              </span>
+            )}
+            <button
+              className="btn"
+              onClick={goCreateReceivable}
+              disabled={locked || acquiring}
+              title={locked ? lockedByText(receivableLock) : undefined}
+            >
+              {acquiring ? "Opening…" : locked ? "🔒 Create Receivable" : "Create Receivable"}
             </button>
 
             <button className="btn" onClick={onPrint}>
