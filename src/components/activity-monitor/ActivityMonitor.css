@@ -415,3 +415,156 @@
   color: #666;
   margin-left: 2px;
 }
+
+/* ══ Activity Log — clearer rows + "what changed" panel ══════════════ */
+.am-log-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: #6b7280;
+  margin-bottom: 12px;
+}
+.am-link-btn {
+  background: none;
+  border: none;
+  color: #3949ab;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 4px;
+}
+.am-link-btn:hover { background: #e8eaf6; }
+
+.am-log-table td { vertical-align: middle; }
+.am-log-row.clickable { cursor: pointer; }
+.am-log-row.open,
+.am-log-row.open:hover { background: #eef1fb; }
+.am-log-row.open td { border-bottom-color: transparent; }
+
+.am-when-time { font-family: Consolas, monospace; font-size: 13px; font-weight: 600; color: #1f2937; }
+.am-when-date { font-size: 11px; color: #9ca3af; margin-top: 2px; white-space: nowrap; }
+
+.am-emp { display: flex; align-items: center; gap: 8px; }
+.am-emp-avatar {
+  width: 26px; height: 26px; border-radius: 50%;
+  color: #fff; font-size: 12px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.am-emp-name { font-weight: 600; color: #1f2937; }
+
+.am-log-table .am-action-badge { white-space: nowrap; }
+
+.am-record-type { font-size: 11px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.4px; }
+.am-record-ref { font-weight: 700; color: #1a237e; margin-top: 1px; word-break: break-word; }
+
+.am-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.am-chip {
+  font-size: 11.5px; font-weight: 600;
+  padding: 3px 8px; border-radius: 999px;
+  white-space: nowrap; border: 1px solid transparent;
+}
+.am-chip.modified { background: #fff7e6; color: #b45309; border-color: #fde3b5; }
+.am-chip.added    { background: #ecfdf3; color: #15803d; border-color: #bbf0cf; }
+.am-chip.removed  { background: #fef2f2; color: #b91c1c; border-color: #fcd0d0; }
+.am-muted { color: #c0c4cc; }
+.am-ip { font-size: 11px; color: #9ca3af; white-space: nowrap; }
+
+.am-detail-row > td { background: #eef1fb; padding: 0 16px 16px !important; }
+.am-detail-heading {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px;
+  font-size: 13.5px; color: #374151;
+  padding: 4px 2px 10px;
+}
+.am-detail-when { margin-left: auto; font-size: 12px; color: #6b7280; }
+
+/* panel */
+.chg-panel { display: flex; flex-direction: column; gap: 12px; }
+.chg-panel.chg-none {
+  background: #fff; border: 1px dashed #d0d5dd; border-radius: 8px;
+  padding: 14px; color: #6b7280; font-size: 13px;
+}
+.chg-section {
+  background: #fff;
+  border: 1px solid #e3e6ef;
+  border-left: 4px solid #3949ab;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.chg-section.chg-added    { border-left-color: #16a34a; }
+.chg-section.chg-removed  { border-left-color: #dc2626; }
+.chg-section.chg-modified { border-left-color: #f59e0b; }
+.chg-section-head {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 14px;
+  background: #f8f9fc;
+  border-bottom: 1px solid #eceef4;
+  font-size: 13px; font-weight: 700; color: #1f2937;
+}
+.chg-section-icon {
+  width: 20px; height: 20px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 800;
+  background: #e8eaf6; color: #3949ab;
+}
+.chg-added .chg-section-icon    { background: #dcfce7; color: #15803d; }
+.chg-removed .chg-section-icon  { background: #fee2e2; color: #b91c1c; }
+.chg-modified .chg-section-icon { background: #fef3c7; color: #b45309; }
+.chg-count {
+  margin-left: 2px; font-size: 11px; font-weight: 700;
+  background: #eef0f5; color: #4b5563;
+  border-radius: 999px; padding: 1px 8px;
+}
+.chg-hint { font-size: 12px; color: #6b7280; padding: 8px 14px 0; }
+
+.chg-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.chg-table th {
+  text-align: left; font-size: 11px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  color: #6b7280; padding: 8px 14px; border-bottom: 1px solid #eceef4;
+  background: #fff;
+}
+.chg-table td { padding: 8px 14px; border-bottom: 1px solid #f1f2f6; color: #1f2937; vertical-align: top; }
+.chg-table tr:last-child td { border-bottom: none; }
+.chg-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chg-table tr.chg-group-start td { border-top: 1px solid #e3e6ef; }
+
+.chg-fields th:nth-child(1),
+.chg-fields td.chg-field-name { width: 180px; }
+.chg-field-name { font-weight: 600; color: #374151; }
+.chg-arrow { width: 24px; color: #9ca3af; text-align: center; padding-left: 0 !important; padding-right: 0 !important; }
+
+.chg-before, .chg-after {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+.chg-before { background: #fef2f2; color: #b91c1c; text-decoration: line-through; text-decoration-color: rgba(185,28,28,0.55); }
+.chg-after  { background: #ecfdf3; color: #15803d; font-weight: 600; }
+.chg-empty  { font-style: italic; color: #9ca3af; text-decoration: none; font-weight: 400; }
+
+.chg-inline { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+td:not(.num) > .chg-inline { justify-content: flex-start; }
+.chg-cell-changed { background: #fffbeb; }
+
+.chg-party { font-weight: 600; }
+.chg-party-type {
+  display: inline-block; margin-right: 6px;
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px;
+  color: #6b7280; background: #f1f2f6; border-radius: 4px; padding: 1px 5px;
+}
+.chg-meta { display: block; font-size: 11.5px; font-weight: 400; color: #6b7280; margin-top: 2px; }
+
+.chg-lines-added tbody td { background: #f6fef9; }
+.chg-lines-removed tbody td { background: #fef7f7; color: #7f1d1d; }
+.chg-lines-removed tbody td:not(.chg-party) { text-decoration: line-through; text-decoration-color: rgba(185,28,28,0.45); }
+
+@media (max-width: 760px) {
+  .chg-fields th:nth-child(1), .chg-fields td.chg-field-name { width: auto; }
+  .am-detail-when { margin-left: 0; width: 100%; }
+}

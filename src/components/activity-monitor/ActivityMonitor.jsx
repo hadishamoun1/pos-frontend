@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { axiosClient } from "../api/axiosClient";
 import { hasPerm } from "../auth/authz";
 import "./ActivityMonitor.css";
+import ChangeDetail, { changeChips, hasChanges } from "./ChangeDetail";
 
 const TAB_PERMS = {
   live:  "activity.liveStatus",
@@ -183,6 +184,11 @@ export default function ActivityMonitor() {
       s.has(id) ? s.delete(id) : s.add(id);
       return s;
     });
+
+  const changedIds = logs.filter((l) => hasChanges(l.metadata?.changes)).map((l) => l.id);
+  const changedCount = changedIds.length;
+  const allOpen = changedCount > 0 && changedIds.every((id) => expandedRows.has(id));
+  const toggleAll = () => setExpandedRows(allOpen ? new Set() : new Set(changedIds));
 
   // ─── Counts for badge ──────────────────────────────────────────────
   const highAlerts = alerts.filter((a) => a.severity === "high").length;
@@ -383,29 +389,34 @@ export default function ActivityMonitor() {
 
             {!logLoading && (
               <>
-                <div
-                  style={{ fontSize: 13, color: "#888", marginBottom: 12 }}
-                >
-                  {logTotal} record{logTotal !== 1 ? "s" : ""} found
+                <div className="am-log-meta">
+                  <span>
+                    {logTotal} record{logTotal !== 1 ? "s" : ""} found
+                    {changedCount > 0 && ` · ${changedCount} with recorded changes on this page`}
+                  </span>
+                  {changedCount > 0 && (
+                    <button type="button" className="am-link-btn" onClick={toggleAll}>
+                      {allOpen ? "Collapse all" : "Expand all changes"}
+                    </button>
+                  )}
                 </div>
 
                 <div className="am-table-wrap">
-                  <table className="am-table">
+                  <table className="am-table am-log-table">
                     <thead>
                       <tr>
-                        <th>Time</th>
-                        <th>Date</th>
+                        <th>When</th>
                         <th>Employee</th>
                         <th>Action</th>
-                        <th>Entity</th>
-                        <th>Description</th>
+                        <th>Record</th>
+                        <th>Changes</th>
                         <th>IP</th>
                       </tr>
                     </thead>
                     <tbody>
                       {logs.length === 0 ? (
                         <tr>
-                          <td colSpan={7}>
+                          <td colSpan={6}>
                             <div className="am-empty-log">
                               No activity found for the selected filters.
                             </div>
@@ -414,44 +425,71 @@ export default function ActivityMonitor() {
                       ) : (
                         logs.flatMap((log) => {
                           const changes = log.metadata?.changes;
-                          const isOpen = expandedRows.has(log.id);
+                          const canOpen = hasChanges(changes);
+                          const isOpen = canOpen && expandedRows.has(log.id);
+                          const verb = actionVerb(log.action);
+                          const rec = recordOf(log);
+                          const chips = changeChips(changes);
                           return [
-                            <tr key={log.id}>
-                              <td style={{ fontFamily: "monospace", fontSize: 12 }}>
-                                {formatTime(log.createdAt)}
+                            <tr
+                              key={log.id}
+                              className={`am-log-row${canOpen ? " clickable" : ""}${isOpen ? " open" : ""}`}
+                              onClick={canOpen ? () => toggleRow(log.id) : undefined}
+                            >
+                              <td className="am-when">
+                                <div className="am-when-time">{formatTime(log.createdAt)}</div>
+                                <div className="am-when-date">{formatDate(log.createdAt)}</div>
                               </td>
-                              <td style={{ fontSize: 12, color: "#888" }}>
-                                {formatDate(log.createdAt)}
-                              </td>
-                              <td style={{ fontWeight: 600 }}>{log.username}</td>
                               <td>
-                                <span className={`am-action-badge ${actionClass(log.action)}`}>
-                                  {log.action}
+                                <div className="am-emp">
+                                  <span className="am-emp-avatar" style={{ background: avatarColor(log.username || "?") }}>
+                                    {(log.username || "?").charAt(0).toUpperCase()}
+                                  </span>
+                                  <span className="am-emp-name">{log.username}</span>
+                                </div>
+                              </td>
+                              <td>
+                                <span className={`am-action-badge ${actionClass(log.action)}`} title={log.action}>
+                                  {verb.icon} {verb.label}
                                 </span>
                               </td>
-                              <td style={{ color: "#666" }}>
-                                {log.entityType
-                                  ? `${log.entityType}${log.entityId ? ` #${log.entityId}` : ""}`
-                                  : "—"}
+                              <td className="am-record">
+                                {rec.type && <div className="am-record-type">{rec.type}</div>}
+                                <div className="am-record-ref">{rec.ref}</div>
                               </td>
-                              <td style={{ color: "#555", maxWidth: 280 }}>
-                                {log.description || "—"}
-                                {changes && (
-                                  <button
-                                    className={`am-expand-btn${isOpen ? " open" : ""}`}
-                                    onClick={() => toggleRow(log.id)}
-                                  >
-                                    {isOpen ? "▼" : "▶"} Details
-                                  </button>
+                              <td className="am-changes">
+                                {chips.length > 0 ? (
+                                  <div className="am-chips">
+                                    {chips.map((c, i) => (
+                                      <span key={i} className={`am-chip ${c.tone}`}>{c.text}</span>
+                                    ))}
+                                    <button
+                                      type="button"
+                                      className={`am-expand-btn${isOpen ? " open" : ""}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        toggleRow(log.id);
+                                      }}
+                                    >
+                                      {isOpen ? "Hide ▲" : "View ▼"}
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span className="am-muted">—</span>
                                 )}
                               </td>
-                              <td style={{ fontSize: 11, color: "#aaa" }}>
-                                {log.ipAddress || "—"}
-                              </td>
+                              <td className="am-ip">{log.ipAddress || "—"}</td>
                             </tr>,
-                            isOpen && changes ? (
+                            isOpen ? (
                               <tr key={`${log.id}-detail`} className="am-detail-row">
-                                <td colSpan={7}>
+                                <td colSpan={6}>
+                                  <div className="am-detail-heading">
+                                    <strong>{log.username}</strong> {verb.label.toLowerCase()}{" "}
+                                    {rec.type ? `${rec.type} ` : ""}<strong>{rec.ref}</strong>
+                                    <span className="am-detail-when">
+                                      {formatDate(log.createdAt)} · {formatTime(log.createdAt)}
+                                    </span>
+                                  </div>
                                   <ChangeDetail changes={changes} />
                                 </td>
                               </tr>
@@ -541,120 +579,37 @@ export default function ActivityMonitor() {
   );
 }
 
-// ── Helpers ───────────────────────────────────────────────────────────
-const FIELD_LABELS = {
-  sqm: "SQM", quantity: "Qty", unitPrice: "Price", totalAmount: "Total",
-  length: "Length", width: "Width", sheetsPerBox: "Sheets/Box",
-  date: "Date", invoiceType: "Type", customerId: "Customer",
-  grandTotal: "Grand Total", discount: "Discount", notes: "Notes",
+// ── Row helpers ───────────────────────────────────────────────────────
+const VERBS = {
+  CREATED: { label: "Created", icon: "＋" },
+  UPDATED: { label: "Updated", icon: "✎" },
+  DELETED: { label: "Deleted", icon: "🗑" },
+  VOIDED: { label: "Voided", icon: "⊘" },
+  LOGIN: { label: "Logged in", icon: "→" },
+  LOGOUT: { label: "Logged out", icon: "←" },
 };
-const fmtLabel = (f) => FIELD_LABELS[f] ?? f;
-const fmtVal = (v) => (v == null ? "—" : String(v));
 
-function ItemLine({ item }) {
-  const thk = item.thickness != null ? ` ${item.thickness}mm` : "";
-  const dims = [item.length, item.width].every((x) => x != null)
-    ? ` · ${item.length}×${item.width}`
-    : "";
-  const box = item.sheetsPerBox != null ? ` · ${item.sheetsPerBox} sht/box` : "";
-  return (
-    <div className="am-detail-item">
-      <strong>{item.name ?? `Batch #${item.batchId}`}</strong>
-      {thk && <span className="am-item-meta">{thk}</span>}
-      {dims && <span className="am-item-meta">{dims}</span>}
-      {box && <span className="am-item-meta">{box}</span>}
-      <span className="am-item-nums"> — qty: {fmtVal(item.quantity)}, sqm: {fmtVal(item.sqm)}, price: {fmtVal(item.unitPrice)}</span>
-    </div>
-  );
+function actionVerb(action) {
+  const a = String(action || "").toUpperCase();
+  if (VERBS[a]) return VERBS[a];
+  const last = a.split("_").pop();
+  if (VERBS[last]) return VERBS[last];
+  return {
+    label: a.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase()) || "Action",
+    icon: "•",
+  };
 }
 
-// ── Change Detail Panel ───────────────────────────────────────────────
-function ChangeDetail({ changes }) {
-  if (!changes) return null;
-
-  // Invoice format: { header?: {...}, items?: { added, removed, modified } }
-  const isStructured = changes.header !== undefined || changes.items !== undefined;
-
-  if (isStructured) {
-    const { header, items } = changes;
-    return (
-      <div className="am-detail-panel">
-        {header && Object.keys(header).length > 0 && (
-          <div className="am-detail-section">
-            <div className="am-detail-section-title">Header changes</div>
-            {Object.entries(header).map(([field, diff]) => (
-              <div key={field} className="am-detail-field">
-                <span className="am-detail-field-name">{fmtLabel(field)}</span>
-                <span className="am-detail-from">{fmtVal(diff.from)}</span>
-                <span className="am-detail-arrow">→</span>
-                <span className="am-detail-to">{fmtVal(diff.to)}</span>
-              </div>
-            ))}
-          </div>
-        )}
-        {items?.added?.length > 0 && (
-          <div className="am-detail-section">
-            <div className="am-detail-section-title added">Added ({items.added.length})</div>
-            {items.added.map((item, i) => <ItemLine key={i} item={item} />)}
-          </div>
-        )}
-        {items?.removed?.length > 0 && (
-          <div className="am-detail-section">
-            <div className="am-detail-section-title removed">Removed ({items.removed.length})</div>
-            {items.removed.map((item, i) => <ItemLine key={i} item={item} />)}
-          </div>
-        )}
-        {items?.modified?.length > 0 && (
-          <div className="am-detail-section">
-            <div className="am-detail-section-title modified">Modified ({items.modified.length})</div>
-            {items.modified.map((item, i) => {
-              const thk = item.thickness != null ? ` ${item.thickness}mm` : "";
-              return (
-                <div key={i} className="am-detail-item-modified">
-                  <div className="am-detail-item-title">
-                    {item.name ?? `Batch #${item.batchId}`}{thk && <span className="am-item-meta">{thk}</span>}
-                  </div>
-                  {Object.entries(item.changes).map(([field, diff]) => (
-                    <div key={field} className="am-detail-field">
-                      <span className="am-detail-field-name">{fmtLabel(field)}</span>
-                      <span className="am-detail-from">{fmtVal(diff.from)}</span>
-                      <span className="am-detail-arrow">→</span>
-                      <span className="am-detail-to">{fmtVal(diff.to)}</span>
-                    </div>
-                  ))}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  // Flat diff format (receivables / purchase invoices)
-  const entries = Object.entries(changes).filter(
-    ([, v]) => v && typeof v === "object" && "from" in v
-  );
-  if (!entries.length) return null;
-
-  return (
-    <div className="am-detail-panel">
-      <div className="am-detail-section">
-        <div className="am-detail-section-title">Field changes</div>
-        {entries.map(([field, diff]) => (
-          <div key={field} className="am-detail-field">
-            <span className="am-detail-field-name">{fmtLabel(field)}</span>
-            <span className="am-detail-from">{fmtVal(diff.from)}</span>
-            <span className="am-detail-arrow">→</span>
-            <span className="am-detail-to">{fmtVal(diff.to)}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+// "Updated Journal Voucher JV26-0012 — 2 fields changed" → type + "JV26-0012".
+function recordOf(log) {
+  const desc = String(log.description || "").split(" — ")[0].trim();
+  const type = log.entityType || "";
+  const m = type && desc.match(new RegExp(`^\\w+ ${type.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*(.*)$`));
+  if (m) return { type, ref: m[1] || (log.entityId ? `#${log.entityId}` : "—") };
+  return { type, ref: desc || (log.entityId ? `#${log.entityId}` : "—") };
 }
 
-// Deterministic color from username string
+
 function avatarColor(name) {
   const colors = [
     "#1a237e","#283593","#1565c0","#0277bd","#00695c",
