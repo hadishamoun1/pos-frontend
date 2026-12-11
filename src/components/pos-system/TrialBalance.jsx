@@ -45,7 +45,7 @@ export default function TrialBalance() {
   // filters
   const [level, setLevel] = useState(3);
   const [currency, setCurrency] = useState("");
-  const [invoiceType, setInvoiceType] = useState("ALL"); // ALL | S | G
+  const [invoiceType, setInvoiceType] = useState("ALL"); // ALL | S | S_ONLY | RVR | G
 
   // report type
   const reportTypeOptions = [
@@ -71,7 +71,14 @@ export default function TrialBalance() {
   const [accLoading, setAccLoading] = useState(false);
   const [accError, setAccError] = useState("");
 
-  const invoiceTypeOptions = ["ALL", "S", "G"];
+  const invoiceTypeOptions = [
+    { value: "ALL", label: "ALL" },
+    { value: "S", label: "S (incl. RVR)" },
+    { value: "S_ONLY", label: "S only" },
+    { value: "RVR", label: "RVR only" },
+    { value: "G", label: "G" },
+  ];
+  const invoiceTypeLabel = invoiceTypeOptions.find((o) => o.value === invoiceType)?.label || invoiceType;
 
   // result data
   const [loading, setLoading] = useState(false);
@@ -634,7 +641,7 @@ export default function TrialBalance() {
         <div><strong>Sub:</strong> ${ subTouched ? `${subFrom || "—"} → ${subTo || "—"}` : "ALL" }</div>
         <div><strong>Level:</strong> ${level}</div>
         <div><strong>Currency:</strong> ${currency || "—"}</div>
-        <div><strong>Invoice Type:</strong> ${invoiceType}</div>
+        <div><strong>Invoice Type:</strong> ${invoiceTypeLabel}</div>
         <div><strong>Report Type:</strong> ${reportTypeOptions.find(o => o.value === reportType)?.label || reportType}</div>
         <div><strong>Date:</strong> ${new Date().toISOString().split("T")[0]}</div>
       </div>
@@ -903,8 +910,8 @@ export default function TrialBalance() {
             Invoice Type
             <select value={invoiceType} onChange={(e) => setInvoiceType(e.target.value)}>
               {invoiceTypeOptions.map((t) => (
-                <option key={t} value={t}>
-                  {t}
+                <option key={t.value} value={t.value}>
+                  {t.label}
                 </option>
               ))}
             </select>
@@ -962,7 +969,7 @@ export default function TrialBalance() {
             <div><strong>Sub:</strong> {subTouched ? `${subFrom || "—"} → ${subTo || "—"}` : "ALL"}</div>
             <div><strong>Level:</strong> {level}</div>
             <div><strong>Currency:</strong> {currency || "—"}</div>
-            <div><strong>Invoice Type:</strong> {invoiceType}</div>
+            <div><strong>Invoice Type:</strong> {invoiceTypeLabel}</div>
             <div><strong>Report Type:</strong> {reportTypeLabel}</div>
             <div><strong>Date:</strong> {new Date().toISOString().split("T")[0]}</div>
           </div>

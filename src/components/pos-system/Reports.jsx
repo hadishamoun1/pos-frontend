@@ -12,6 +12,7 @@ import InvoiceReport from "./InvoiceReport";
 import TopCustomersReport from "./TopCustomersReport";
 import AllNetPositions from "./AllNetPositions";
 import LossReport from "./LossReport";
+import PurchaseInvoiceReport from "./PurchaseInvoiceReport";
 
 // ✅ Permission check helper
 function hasPerm(perm) {
@@ -80,6 +81,11 @@ const TABS = [
     perm: "reports.loss",
   },
   {
+    key: "purchase-invoices",
+    label: "Purchase Invoices / فواتير الشراء",
+    perm: "reports.purchaseInvoices",
+  },
+  {
     key: "aging",
     label: "A/R Aging (soon)",
     disabled: true,
@@ -115,7 +121,8 @@ export default function ReportsPage() {
     (active === "invoice-report"      && !hasPerm("invoices.view"))      ||
     (active === "top-customers"       && !hasPerm("reports.topCustomers"))      ||
     (active === "net-positions"       && !hasPerm("reports.netPositions"))      ||
-    (active === "loss"                && !hasPerm("reports.loss"));
+    (active === "loss"                && !hasPerm("reports.loss"))              ||
+    (active === "purchase-invoices"   && !hasPerm("reports.purchaseInvoices"));
 
   return (
     <div className="reports-page">
@@ -144,6 +151,7 @@ export default function ReportsPage() {
         {active === "top-customers"    && hasPerm("reports.topCustomers")     && <TopCustomersReport />}
         {active === "net-positions"    && hasPerm("reports.netPositions")     && <AllNetPositions />}
         {active === "loss"             && hasPerm("reports.loss")             && <LossReport />}
+        {active === "purchase-invoices" && hasPerm("reports.purchaseInvoices") && <PurchaseInvoiceReport />}
 
         {noAccess && (
           <div className="reports-no-access">

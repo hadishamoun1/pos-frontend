@@ -1,0 +1,101 @@
+/* Purchase Invoice Report — builds on TopCustomersReport.css (tcr-*) */
+.pir-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: #334155;
+}
+.pir-toggles label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+.pir-table td { vertical-align: top; }
+.pir-inv-row.pir-open td { background: #e8effc; border-bottom-color: transparent; }
+.pir-amount { font-weight: 600; }
+
+.pir-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: #1e40af;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: rgba(30, 64, 175, 0.35);
+  text-underline-offset: 2px;
+}
+.pir-link:hover { color: #1d4ed8; text-decoration-color: currentColor; }
+.pir-sub { font-size: 11.5px; color: #64748b; margin-top: 2px; }
+.pir-warn { color: #b45309; }
+
+.pir-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.pir-chip {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #1e3a5f;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pir-chip:hover:not(:disabled) { border-color: #1e3a5f; background: #f1f5ff; }
+.pir-chip.on { background: #1e3a5f; border-color: #1e3a5f; color: #fff; }
+.pir-chip:disabled { opacity: 0.45; cursor: default; }
+
+.pir-detail-row > td { background: #e8effc; padding: 0 12px 12px !important; }
+.pir-detail {
+  background: #fff;
+  border: 1px solid #dbe3f0;
+  border-left: 4px solid #1e3a5f;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.pir-detail-charges { border-left-color: #b45309; }
+.pir-detail-items { border-left-color: #15803d; }
+.pir-detail-title {
+  padding: 7px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1e293b;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.pir-sub-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.pir-sub-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: #64748b;
+  padding: 6px 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+.pir-sub-table td { padding: 6px 12px; border-bottom: 1px solid #f1f5f9; color: #1e293b; }
+.pir-sub-table tbody tr:last-child td { border-bottom: none; }
+.pir-sub-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pir-sub-table tfoot td { font-weight: 700; background: #f8fafc; border-top: 1px solid #e2e8f0; }
+.pir-final { font-weight: 700; color: #15803d; }
+
+.pir-tag {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: #475569;
+  background: #f1f5f9;
+  border-radius: 4px;
+  padding: 1px 5px;
+  vertical-align: middle;
+}
+
+@media print {
+  .pir-detail-row > td, .pir-inv-row.pir-open td { background: #fff !important; }
+  .pir-link { color: #000; text-decoration: none; }
+}

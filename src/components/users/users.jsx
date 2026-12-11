@@ -61,6 +61,7 @@ const PERMISSION_GROUPS = [
       "reports.topCustomers",
       "reports.netPositions",
       "reports.loss",
+      "reports.purchaseInvoices",
     ],
   },
   {
