@@ -5,6 +5,7 @@ import ItemsTable from "./ItemsTable";
 import ItemModal from "./ItemModel";
 import SummarySection from "./SummarySelection";
 import UnitPriceModal from "./unitPriceModel";
+import { effectiveChargeTotals, rowTotals } from "./chargeGroup";
 import "./styles/container.css";
 import "./styles/header.css";
 import "./styles/details.css";
@@ -16,7 +17,6 @@ import AlternativeSummarySection from "./AlternativeSummarySection";
 import ShipmentTrackingMap from "./ShipmentTrackingMap";
 import ProformaOrderPickerModal from "./ProformaOrderPickerModal";
 import SupplierStatementModal from "./SupplierStatementModal";
-import SharedChargeModal from "./SharedChargeModal";
 import InvoiceModal from "../pos-system/invoicePreviewModal";
 import ItemPurchaseHistoryModal from "./ItemPurchaseHistoryModal";
 import NotificationModal from "../recievables/NotificationModal";
@@ -157,6 +157,23 @@ const PurchasesInvoicePage = () => {
   const [isProformaCompleted, setIsProformaCompleted] = useState(false);
   const [isTogglingProformaCompleted, setIsTogglingProformaCompleted] = useState(false);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState(null);
+  // Shared charges (مصروف) group of the selected invoice — null when it's in
+  // none. See chargeGroup.js.
+  const [chargeGroup, setChargeGroup] = useState(null);
+  useEffect(() => {
+    if (!selectedInvoiceId) {
+      setChargeGroup(null);
+      return;
+    }
+    let alive = true;
+    axiosClient
+      .get(`/purchase-invoices/${selectedInvoiceId}/charge-group`)
+      .then((r) => alive && setChargeGroup(r.data?.role ? r.data : null))
+      .catch(() => alive && setChargeGroup(null));
+    return () => {
+      alive = false;
+    };
+  }, [selectedInvoiceId]);
   const [isEditMode, setIsEditMode] = useState(false);
   const isInvoiceSelected = selectedInvoiceId !== null;
   const canEdit = !isInvoiceSelected || isEditMode;
@@ -188,7 +205,6 @@ const PurchasesInvoicePage = () => {
   const [showSupplierStatement, setShowSupplierStatement] = useState(false);
   const [showInvoicePreview, setShowInvoicePreview] = useState(false);
   const [showItemPurchaseHistory, setShowItemPurchaseHistory] = useState(false);
-  const [showSharedChargeModal, setShowSharedChargeModal] = useState(false);
   const queryClient = useQueryClient();
 
   const resetFields = () => {
@@ -335,6 +351,13 @@ const PurchasesInvoicePage = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
+  // "Open PV26-…" from a shared-charges notice in the مصروف window.
+  const openInvoiceFromChargeGroup = (id) => {
+    setShowUnitPriceModal(false);
+    setOrderColumnToggle(false);
+    setSelectedInvoiceId(id);
+  };
+
   // Opened from the standalone Shipment Tracking page's "Open Invoice":
   // select that invoice, then clear the state so a refresh doesn't reopen it.
   useEffect(() => {
@@ -398,18 +421,6 @@ const handleProformaOrderCreated = async (newOrder) => {
   if (newOrder?.id) {
     setIsEditMode(false);
     setSelectedInvoiceId(newOrder.id);
-  }
-};
-
-const handleSharedChargeCreated = async (result, affectedInvoiceIds) => {
-  setShowSharedChargeModal(false);
-  openNotif("success", `Charge split across ${affectedInvoiceIds.length} invoices.`);
-  await queryClient.invalidateQueries({ queryKey: ["minimal-invoices"] });
-  // If one of the invoices just touched happens to be the one currently
-  // open, refetch it so Summary 1's live final-cost calculation (which
-  // reads straight from unitPriceRows) picks up the new charge right away.
-  if (selectedInvoiceId && affectedInvoiceIds.includes(selectedInvoiceId)) {
-    await queryClient.invalidateQueries({ queryKey: ["invoice", selectedInvoiceId] });
   }
 };
 
@@ -1602,27 +1613,24 @@ setUnitPriceRows(
 
   useEffect(() => {
     if (status === "Recieved") {
+      // Shipping and add-to-cost charges from this invoice's مصروف rows —
+      // or, in a shared charges group, its share of the group's (split by
+      // items total, see chargeGroup.js). Cost formulas below are unchanged.
+      const t = effectiveChargeTotals(
+        rowTotals(unitPriceRows),
+        chargeGroup,
+        selectedInvoiceId,
+        itemsTotalAmount,
+        totalOfferAmount
+      );
       // — normal (value) —
-      const normalShipping = unitPriceRows
-        .filter((r) => r.shipping)
-        .reduce((sum, r) => sum + Number(r.value), 0);
-      const normalCharges = unitPriceRows
-        .filter((r) => r.addToItemCost)
-        .reduce((sum, r) => sum + Number(r.value), 0);
-      setShippingCostComputed(normalShipping);
-      setTotalCharges(normalCharges);
-
+      setShippingCostComputed(t.shipN);
+      setTotalCharges(t.chargesN);
       // — OFR (valueOFR) —
-      const ofrShipping = unitPriceRows
-        .filter((r) => r.shipping)
-        .reduce((sum, r) => sum + Number(r.valueOFR), 0);
-      const ofrCharges = unitPriceRows
-        .filter((r) => r.addToItemCost)
-        .reduce((sum, r) => sum + Number(r.valueOFR), 0);
-      setShippingCostOFR(ofrShipping);
-      setTotalChargesOFR(ofrCharges);
+      setShippingCostOFR(t.shipO);
+      setTotalChargesOFR(t.chargesO);
     }
-  }, [status, invoiceType, unitPriceRows]);
+  }, [status, invoiceType, unitPriceRows, chargeGroup, selectedInvoiceId, itemsTotalAmount, totalOfferAmount]);
 
   // 3️⃣ Calculate CFR using the up-to-date shippingCost & itemsTotalAmount:
   const realCalculatePriceCFR = (item) => {
@@ -1950,15 +1958,6 @@ return (
             }
           >
             Show on Map
-          </button>
-
-          <button
-            type="button"
-            className="view-jv-button"
-            onClick={() => setShowSharedChargeModal(true)}
-            title="Split one cost (e.g. customs clearance) across two or more invoices that share it"
-          >
-            Split Shared Charge
           </button>
 
           <button
@@ -2410,6 +2409,11 @@ return (
             invoiceId={isInvoiceSelected ? selectedInvoiceId : null}
             rows={unitPriceRows}
             onRowsChange={setUnitPriceRows}
+            chargeGroup={chargeGroup}
+            onChargeGroupChange={setChargeGroup}
+            onOpenInvoice={openInvoiceFromChargeGroup}
+            liveItemsTotal={itemsTotalAmount}
+            liveOfferTotal={totalOfferAmount}
           />
         </div>
         ) : (
@@ -2593,6 +2597,11 @@ return (
           invoiceId={isInvoiceSelected ? selectedInvoiceId : null}
           rows={unitPriceRows}
           onRowsChange={setUnitPriceRows}
+          chargeGroup={chargeGroup}
+          onChargeGroupChange={setChargeGroup}
+          onOpenInvoice={openInvoiceFromChargeGroup}
+          liveItemsTotal={itemsTotalAmount}
+          liveOfferTotal={totalOfferAmount}
         />
       )}
         </>
@@ -2629,13 +2638,6 @@ return (
         supplierId={selectedSupplierId}
         supplierName={supplierName}
         // No defaultDate: the statement opens up to today, not the invoice's date.
-      />
-
-      <SharedChargeModal
-        isOpen={showSharedChargeModal}
-        onClose={() => setShowSharedChargeModal(false)}
-        invoices={minimalInvoicesArr.filter((inv) => inv.status !== "Proforma")}
-        onCreated={handleSharedChargeCreated}
       />
 
       {/* ✅ Notification Modal */}

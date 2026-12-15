@@ -314,7 +314,9 @@ export default function PurchaseInvoiceReport() {
                                       <td>
                                         {c.chargeName}
                                         {c.shipping && <span className="pir-tag">Shipping</span>}
-                                        {c.shared && <span className="pir-tag">Shared</span>}
+                                        {c.shared && (
+                                          <span className="pir-tag" title={c.sharedInfo || "Share of a shared charge"}>Shared</span>
+                                        )}
                                       </td>
                                       <td>{c.paidTo || "—"}</td>
                                       <td className="num">{fmt(c.value)}</td>

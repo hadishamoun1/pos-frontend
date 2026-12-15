@@ -1,0 +1,143 @@
+/* Shared charges (مصروف) group panel — top of the مصروف window */
+.cgp {
+  margin: 0 0 12px;
+  border: 1px solid #d8dee9;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+  color: #1f2937;
+  overflow: hidden;
+}
+.cgp-member { border-color: #f0c36d; background: #fffdf6; }
+
+.cgp-lock {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: #fff7e0;
+  border-bottom: 1px solid #f3dca0;
+}
+.cgp-lock-icon { font-size: 20px; }
+.cgp-lock-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.cgp-lock-text strong { color: #7c4a03; }
+.cgp-lock-text span { color: #6b5a33; }
+
+.cgp-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #f5f7fb;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+.cgp-owner.open .cgp-head { border-bottom: 1px solid #e5e9f0; }
+.cgp-head-title { font-weight: 700; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.cgp-head-hint { color: #6b7280; font-size: 12px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cgp-caret { color: #6b7280; font-size: 11px; }
+.cgp-count {
+  background: #2563eb;
+  color: #fff;
+  border-radius: 999px;
+  font-size: 11px;
+  padding: 1px 7px;
+}
+
+.cgp-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.cgp-sub { color: #4b5563; font-size: 12.5px; line-height: 1.45; padding: 10px 14px 0; }
+.cgp-body .cgp-sub { padding: 0; }
+.cgp-foot { color: #6b7280; font-size: 12px; padding: 8px 14px 12px; }
+
+.cgp-picker input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border: 1px solid #cfd6e2;
+  border-radius: 6px;
+  font: inherit;
+}
+.cgp-candidates {
+  margin-top: 6px;
+  max-height: 170px;
+  overflow-y: auto;
+  border: 1px solid #eef1f6;
+  border-radius: 6px;
+}
+.cgp-cand {
+  display: grid;
+  grid-template-columns: 110px 1fr 80px 100px 92px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid #f1f3f8;
+}
+.cgp-cand:last-child { border-bottom: none; }
+.cgp-cand-no { font-weight: 700; }
+.cgp-cand-sup { color: #4b5563; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cgp-cand-st { color: #6b7280; font-size: 12px; }
+.cgp-cand-amt { text-align: right; font-variant-numeric: tabular-nums; }
+
+.cgp-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.cgp-member .cgp-table { margin: 10px 0 0; }
+.cgp-table th {
+  text-align: left;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: #6b7280;
+  padding: 6px 10px;
+  border-bottom: 1px solid #e5e9f0;
+}
+.cgp-table td { padding: 6px 10px; border-bottom: 1px solid #f1f3f8; }
+.cgp-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cgp-table tfoot td { font-weight: 700; background: #f8fafc; border-top: 1px solid #e5e9f0; border-bottom: none; }
+.cgp-table tr.cgp-self td { background: #eef4ff; }
+.cgp-strong { font-weight: 700; color: #15803d; }
+.cgp-muted { color: #6b7280; font-size: 12px; }
+
+.cgp-tag {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #475569;
+  background: #f1f5f9;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.cgp-tag-warn { color: #92400e; background: #fef3c7; }
+
+.cgp-btn {
+  border: 1px solid #cfd6e2;
+  background: #fff;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cgp-btn:hover:not(:disabled) { border-color: #2563eb; color: #2563eb; }
+.cgp-btn:disabled { opacity: 0.5; cursor: default; }
+.cgp-btn-primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+.cgp-btn-primary:hover:not(:disabled) { background: #1d4ed8; color: #fff; }
+.cgp-x {
+  border: none;
+  background: none;
+  color: #b91c1c;
+  cursor: pointer;
+  font-size: 13px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.cgp-x:hover { background: #fee2e2; }
+
+.cgp-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cgp-err { color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 6px 10px; }
+.cgp-empty { color: #6b7280; padding: 8px 10px; font-size: 12.5px; }

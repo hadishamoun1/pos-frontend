@@ -7,6 +7,7 @@ import React, {
   useCallback,
 } from "react";
 import "./styles/unitPriceModel.css";
+import ChargeGroupPanel from "./ChargeGroupPanel";
 import { axiosClient } from "../api/axiosClient"; // ✅ api client (adjust path if needed)
 
 export default function UnitPriceModal({
@@ -21,6 +22,13 @@ export default function UnitPriceModal({
   // fixed overlay, no close button) instead of a popup — used for the
   // مصاريف (Expenses) side panel.
   embedded = false,
+
+  // Shared charges group (see ChargeGroupPanel / chargeGroup.js)
+  chargeGroup = null,
+  onChargeGroupChange,
+  onOpenInvoice,
+  liveItemsTotal = 0,
+  liveOfferTotal = 0,
 }) {
   const [suppliers, setSuppliers] = useState([]);
   const [accounts, setAccounts] = useState([]);
@@ -548,6 +556,16 @@ export default function UnitPriceModal({
           </button>
         )}
       </div>
+
+        <ChargeGroupPanel
+          invoiceId={invoiceId}
+          chargeGroup={chargeGroup}
+          onChargeGroupChange={onChargeGroupChange}
+          onOpenInvoice={onOpenInvoice}
+          rows={safeRows}
+          liveItemsTotal={liveItemsTotal}
+          liveOfferTotal={liveOfferTotal}
+        />
 
         <div className="unit-price-table-container">
           <table className="unit-price-table" ref={tableRef}>
