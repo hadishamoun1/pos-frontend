@@ -284,3 +284,46 @@
     text-align: center;
   }
 }
+
+/* JV Amount — fits the 220px totals column: label on top, input full width,
+   boxed like the Total / Offer Amount lines above it */
+.jv-amounts { display: flex; flex-direction: column; gap: 8px; }
+.jv-amount-field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #f8fafc;
+  font-size: 12.5px;
+  min-width: 0;
+}
+.jv-amount-field span { font-weight: 600; color: #0f172a; }
+.jv-amount-field input {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 5px 28px 5px 8px; /* room for the ↺ button */
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.jv-amount-field input::placeholder { color: #64748b; opacity: 1; font-style: italic; }
+.jv-amount-field.typed { border-color: #f59e0b; background: #fffbeb; }
+.jv-amount-field.typed input { border-color: #f59e0b; font-weight: 700; color: #92400e; }
+.jv-amount-reset {
+  position: absolute;
+  right: 18px;
+  bottom: 14px;
+  border: none;
+  background: none;
+  color: #b45309;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0;
+}

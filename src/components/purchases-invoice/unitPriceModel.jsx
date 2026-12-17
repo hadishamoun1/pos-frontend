@@ -8,6 +8,7 @@ import React, {
 } from "react";
 import "./styles/unitPriceModel.css";
 import ChargeGroupPanel from "./ChargeGroupPanel";
+import { rowChargePercent } from "./chargeGroup";
 import { axiosClient } from "../api/axiosClient"; // ✅ api client (adjust path if needed)
 
 export default function UnitPriceModal({
@@ -29,6 +30,8 @@ export default function UnitPriceModal({
   onOpenInvoice,
   liveItemsTotal = 0,
   liveOfferTotal = 0,
+  // { total, ship, share, useOfr } for the Charge % column (see chargeGroup.js)
+  chargePctBase = null,
 }) {
   const [suppliers, setSuppliers] = useState([]);
   const [accounts, setAccounts] = useState([]);
@@ -576,6 +579,7 @@ export default function UnitPriceModal({
                 <th>Type</th>
                 <th>Value</th>
                 <th>Value OFR</th>
+                <th title="Shipping rows: charge ÷ invoice items total. Other rows: charge ÷ (items total + shipping)">Charge %</th>
                 <th>Currency</th>
                 <th>Exch.</th>
                 <th>Exch. OFR</th>
@@ -652,6 +656,10 @@ export default function UnitPriceModal({
                       onKeyDown={handleEnterNav}
                       onWheel={(e) => e.target.blur()}
                     />
+                  </td>
+
+                  <td className="unit-price-charge-pct">
+                    {rowChargePercent(r, chargePctBase).toFixed(2)}%
                   </td>
 
                   <td>

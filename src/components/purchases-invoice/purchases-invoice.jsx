@@ -5,7 +5,8 @@ import ItemsTable from "./ItemsTable";
 import ItemModal from "./ItemModel";
 import SummarySection from "./SummarySelection";
 import UnitPriceModal from "./unitPriceModel";
-import { effectiveChargeTotals, rowTotals } from "./chargeGroup";
+import { effectiveChargeTotals, groupPercent, rowChargePercent, rowTotals } from "./chargeGroup";
+import { computeContainerShipping, isManualQuote } from "./containerShipping";
 import "./styles/container.css";
 import "./styles/header.css";
 import "./styles/details.css";
@@ -74,6 +75,10 @@ const PurchasesInvoicePage = () => {
 
   const [numberOfContainers, setNumberOfContainers] = useState(0);
   const [vatRate, setVatRate] = useState(0);
+  // Typed JV Amount (summary): the amount the JV posts for the purchase — on
+  // the OFR side for G invoices, the normal side otherwise (S: OFR follows).
+  // "" = automatic (items total + VAT / offer total + VAT).
+  const [jvAmountInput, setJvAmountInput] = useState("");
   const [finalCost, setFinalCost] = useState(0);
   const [showUnitPriceModal, setShowUnitPriceModal] = useState(false);
   const [status, setStatus] = useState("Proforma");
@@ -223,6 +228,7 @@ const PurchasesInvoicePage = () => {
     setCurrency("USD");
     setExchangeRate(89500);
     setVatRate(0);
+    setJvAmountInput("");
 
     // 🔹 Dates
     setInvoiceDate(today);
@@ -986,7 +992,9 @@ const handleToggleProformaCompleted = async () => {
       const calculatedVatAmount = type !== "G" ? totalAmount * (vatRate / 100) : 0;
       const grandTotal = totalAmount + calculatedVatAmount;
 
-      const enrichedItems = items.map((item) => ({
+      const jvIsOfr = ((type === "PR" || isPurchaseReturn) ? returnBaseType : type) === "G";
+      const containerShip = computeContainerShipping(items, containerShippingTotal);
+      const enrichedItems = items.map((item, idx) => ({
         itemVariantId: item.dimensionId,
         quantity: item.quantity,
         sqm: item.sqm,
@@ -998,6 +1006,11 @@ const handleToggleProformaCompleted = async () => {
         priceOFR: item.priceOFR,
         totalOFR: item.totalOFR,
         numberOfContainers: item.numberOfContainers,
+        containerType: item.containerType || null,
+        containerGroup: containerShip[idx]?.groupKey || null,
+        // null = automatic (equal share of the مصروف shipping)
+        shippingQuotation: isManualQuote(item.shippingQuotation) ? Number(item.shippingQuotation) || 0 : null,
+        shippingCharge: containerShip[idx]?.charge ?? 0,
         cfr: parseFloat(normalCfrFn(item).toFixed(6)),
         finalCost: parseFloat(normalFinalFn(item).toFixed(6)),
         cfrOFR: parseFloat(ofrCfrFn(item).toFixed(6)),
@@ -1027,6 +1040,10 @@ const handleToggleProformaCompleted = async () => {
         vesselName,
         potentialCost,
         shippingCostInput,
+        // null = automatic (the JV uses items total + VAT / offer total + VAT)
+        // One JV Amount: G → OFR side; others → normal side (S: OFR follows)
+        jvAmount: jvAmountInput === "" || jvIsOfr ? null : Number(jvAmountInput),
+        jvAmountOFR: jvAmountInput === "" || !jvIsOfr ? null : Number(jvAmountInput),
         finalCost,
         items: enrichedItems,
 unitPriceRows: (unitPriceRows || []).map((row) => ({
@@ -1046,6 +1063,7 @@ unitPriceRows: (unitPriceRows || []).map((row) => ({
 
   valueExch: row.valueExch === "" ? 0 : Number(row.valueExch ?? 0),
   valueExchOFR: row.valueExchOFR === "" ? 0 : Number(row.valueExchOFR ?? 0),
+  chargePercent: Number(rowChargePercent(row, chargePctBase).toFixed(4)),
 
   addToItemCost: !!row.addToItemCost,
   invoiceNbTax: row.invoiceNbTax ?? "",
@@ -1283,6 +1301,11 @@ unitPriceRows: (unitPriceRows || []).map((row) => ({
     // 3) status, currency, etc…
     setStatus(fullInvoice.status);
     setExchangeRate(Number(fullInvoice.exchangeRate));
+    {
+      const v = (fullInvoice.type === "G" || (fullInvoice.type === "PR" && fullInvoice.returnBaseType === "G")) ? fullInvoice.jvAmountOFR : fullInvoice.jvAmount;
+      setJvAmountInput(v != null ? String(Number(v)) : "");
+    }
+
     // Prefer stored percent; otherwise infer below (outside the setItems mapper)
     if (fullInvoice.vatPercent != null) {
       setVatRate(Number(fullInvoice.vatPercent));
@@ -1365,6 +1388,9 @@ unitPriceRows: (unitPriceRows || []).map((row) => ({
           priceOFR: Number(i.priceOFR),
           totalOFR: Number(i.totalOFR),
           numberOfContainers: Number(i.numberOfContainers),
+          containerType: i.containerType || "",
+          containerGroup: i.containerGroup || null,
+          shippingQuotation: Number(i.shippingQuotation) ? Number(i.shippingQuotation) : null,
           itemName: baseName,
           itemNameCombined,
           thickness,
@@ -1430,6 +1456,10 @@ setUnitPriceRows(
     );
     const inferredRate =
       itemsSum > 0 ? (Number(inv.vatAmount || 0) / itemsSum) * 100 : 0;
+    {
+      const v = (inv.type === "G" || (inv.type === "PR" && inv.returnBaseType === "G")) ? inv.jvAmountOFR : inv.jvAmount;
+      setJvAmountInput(v != null ? String(Number(v)) : "");
+    }
     setVatRate(
       inv.vatPercent != null
         ? Number(inv.vatPercent)
@@ -1501,6 +1531,9 @@ setUnitPriceRows(
         priceOFR: Number(i.priceOFR),
         totalOFR: Number(i.totalOFR),
         numberOfContainers: Number(i.numberOfContainers),
+          containerType: i.containerType || "",
+          containerGroup: i.containerGroup || null,
+          shippingQuotation: Number(i.shippingQuotation) ? Number(i.shippingQuotation) : null,
       };
     });
 
@@ -1562,6 +1595,9 @@ setUnitPriceRows(
     if (status !== "Recieved") {
       const poAmount = itemsTotalAmount || 0;
       const fob = parseFloat(item.unitPrice || 0);
+      // A Shipping row in مصروف → each item's own shipping % (as when
+      // Recieved); otherwise the estimate from the summary's shipping cost.
+      if (usesRowShipping) return fob * (1 + rowShipPct(item, item.total));
 
       const ccfr = (shippingCostInput / poAmount + 1) * fob;
       return ccfr;
@@ -1585,11 +1621,13 @@ setUnitPriceRows(
     ) {
       const totalOFR = totalOfferAmount || 0;
       const fobOFR = parseFloat(item.priceOFR) || 0;
+      if (usesRowShipping) return fobOFR * (1 + rowShipPct(item, item.totalOFR));
       if (totalOFR === 0) return fobOFR;
       return (1 + shippingCostInput / totalOFR) * fobOFR;
     } else if (status !== "Recieved" && invoiceType === "S") {
       const totalOFR = itemsTotalAmount || 0;
       const fobOFR = parseFloat(item.unitPrice) || 0;
+      if (usesRowShipping) return fobOFR * (1 + rowShipPct(item, item.total));
       if (totalOFR === 0) return fobOFR;
       return (1 + shippingCostInput / totalOFR) * fobOFR;
     }
@@ -1632,17 +1670,56 @@ setUnitPriceRows(
     }
   }, [status, invoiceType, unitPriceRows, chargeGroup, selectedInvoiceId, itemsTotalAmount, totalOfferAmount]);
 
+  // Container shipping on the item rows (Shipping Quotation → Shipping
+  // Charge, see containerShipping.js). When any row has a shipping charge,
+  // each item's CFR uses its OWN shipping %: CFR = FOB × (1 + charge ÷ row
+  // total). Otherwise CFR spreads the مصروف shipping by value, as before.
+  // The shipping to share out: the مصروف rows ticked Shipping (or, in a shared
+  // charges group, this invoice's share) — G invoices use the OFR value.
+  // No shipping row → the container shipping columns stay locked.
+  const shipSource = effectiveChargeTotals(rowTotals(unitPriceRows), chargeGroup, selectedInvoiceId, itemsTotalAmount, totalOfferAmount);
+  const shippingUnlocked =
+    (unitPriceRows || []).some((r) => r.shipping) ||
+    (chargeGroup?.role === "member" && (chargeGroup.groupRows || []).some((r) => r.shipping));
+  const containerShippingTotal = shippingUnlocked
+    ? (((invoiceType === "PR" || isPurchaseReturn) ? returnBaseType : invoiceType) === "G" ? shipSource.shipO : shipSource.shipN)
+    : null;
+  const rowShipping = computeContainerShipping(items, containerShippingTotal);
+
+  // Base for each مصروف row's Charge %: items total + shipping (OFR on G).
+  // On the invoice holding shared charges, a row counts only this invoice's
+  // share of it.
+  const chargePctUsesOfr = ((invoiceType === "PR" || isPurchaseReturn) ? returnBaseType : invoiceType) === "G";
+  const chargeGroupPct = chargeGroup?.role === "owner"
+    ? groupPercent(chargeGroup, selectedInvoiceId, itemsTotalAmount, totalOfferAmount)
+    : null;
+  const chargePctBase = {
+    useOfr: chargePctUsesOfr,
+    total: chargePctUsesOfr ? totalOfferAmount : itemsTotalAmount,
+    ship: chargePctUsesOfr ? shipSource.shipO : shipSource.shipN,
+    share: chargeGroupPct?.hasOthers ? (chargePctUsesOfr ? chargeGroupPct.pO : chargeGroupPct.pN) : 1,
+  };
+  const rowShipCharge = new Map(items.map((it, i) => [it.id || it._tempId, rowShipping[i]?.charge || 0]));
+  const usesRowShipping = shippingUnlocked;
+  const rowShippingTotal = rowShipping.reduce((s, x) => s + (x?.charge || 0), 0);
+  const rowShipPct = (item, base) => {
+    const b = Number(base) || 0;
+    return b > 0 ? (rowShipCharge.get(item.id || item._tempId) || 0) / b : 0;
+  };
+
   // 3️⃣ Calculate CFR using the up-to-date shippingCost & itemsTotalAmount:
   const realCalculatePriceCFR = (item) => {
+    const fob = parseFloat(item.unitPrice || 0);
+    if (usesRowShipping) return fob * (1 + rowShipPct(item, item.total));
     const poAmount = itemsTotalAmount || 0;
     if (poAmount === 0) return 0;
-    const fob = parseFloat(item.unitPrice || 0);
     return (shippingCostComputed / poAmount + 1) * fob;
   };
 
   // 4️⃣ Compute your cost percentage once per render:
   const getCostPercentage = () => {
-    const base = (itemsTotalAmount || 0) + (shippingCostComputed || 0);
+    const ship = usesRowShipping ? rowShippingTotal : shippingCostComputed || 0;
+    const base = (itemsTotalAmount || 0) + ship;
     if (base <= 0) return 0;
     const ratio = totalCharges / base;
     return ratio;
@@ -1656,15 +1733,17 @@ setUnitPriceRows(
   };
 
   const realCalculatePriceCFROFR = (item) => {
+    const fob = parseFloat(item.priceOFR || 0);
+    if (usesRowShipping) return fob * (1 + rowShipPct(item, item.totalOFR));
     const poAmount = totalOfferAmount || 0;
     if (poAmount === 0) return 0;
-    const fob = parseFloat(item.priceOFR || 0);
     return (shippingCostOFR / poAmount + 1) * fob;
   };
 
   // 4️⃣ Compute your cost percentage once per render:
   const getCostPercentageOFR = () => {
-    const base = (totalOfferAmount || 0) + (shippingCostOFR || 0);
+    const ship = usesRowShipping ? rowShippingTotal : shippingCostOFR || 0;
+    const base = (totalOfferAmount || 0) + ship;
     if (base <= 0) return 0;
     return totalChargesOFR / base;
   };
@@ -2304,6 +2383,7 @@ return (
             exchangeRate={exchangeRate}
             isEditable={canEdit}
             invoiceType={effectiveType}
+            shippingTotal={containerShippingTotal}
           />
 
           {showItemModal && (
@@ -2414,6 +2494,7 @@ return (
             onOpenInvoice={openInvoiceFromChargeGroup}
             liveItemsTotal={itemsTotalAmount}
             liveOfferTotal={totalOfferAmount}
+            chargePctBase={chargePctBase}
           />
         </div>
         ) : (
@@ -2527,6 +2608,8 @@ return (
           status={status}
           shippingCostComputed={getCorrectShippingCost()}
           computedCostPercentageForDisplay={computedCostPercentageForDisplay}
+          jvAmount={jvAmountInput}
+          setJvAmount={setJvAmountInput}
         />
       ) : (
         <AlternativeSummarySection
@@ -2602,6 +2685,7 @@ return (
           onOpenInvoice={openInvoiceFromChargeGroup}
           liveItemsTotal={itemsTotalAmount}
           liveOfferTotal={totalOfferAmount}
+            chargePctBase={chargePctBase}
         />
       )}
         </>

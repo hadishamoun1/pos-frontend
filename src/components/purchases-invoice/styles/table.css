@@ -538,3 +538,84 @@
 .col-total { width: 150px; }
 .col-total-ofr { width: 160px; }
 .col-containers { width: 140px; }
+/* ── Container shipping columns + merged containers ── */
+.col-cont-type { width: 150px; }
+.col-ship-quote { width: 130px; }
+.col-cont-pct { width: 80px; }
+.col-ship-charge { width: 130px; }
+
+.items-table td select {
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  font-size: 12.5px;
+}
+.cell-cont-pct { text-align: right; color: #475569; font-variant-numeric: tabular-nums; }
+.cell-ship-charge { text-align: right; font-weight: 700; color: #15803d; font-variant-numeric: tabular-nums; }
+
+/* rows sharing one container: a coloured band joins them */
+.items-table tr.row-merged-cont td.cell-merged-cont { background: #eef4ff; }
+.items-table tr.row-merged-cont td:first-child { box-shadow: inset 4px 0 0 #2563eb; }
+.items-table tr.row-merged-cont:not(.row-merged-first) td { border-top-color: transparent; }
+.merged-cont-badge {
+  display: inline-block;
+  margin: 0 0 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #1d4ed8;
+  background: #dbeafe;
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+.merged-cont-same { color: #64748b; font-size: 12px; font-style: italic; }
+
+.column-filter-merge-btn {
+  padding: 8px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #1d4ed8;
+  font-weight: 600;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.column-filter-merge-btn:hover { background: #eff6ff; }
+
+/* picking the row to merge with */
+.merge-pick-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border: 1px solid #93c5fd;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 13px;
+}
+.merge-pick-banner button {
+  border: 1px solid #93c5fd;
+  background: #fff;
+  color: #1d4ed8;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.items-table tr.row-merge-pickable { cursor: copy; }
+.items-table tr.row-merge-pickable:hover td { background: #dbeafe !important; }
+.items-table tr.row-merge-source td { background: #fef9c3 !important; }
+.col-ship-pct { width: 80px; }
+
+/* shipping columns locked until مصروف has a Shipping row */
+.items-table th.th-ship-locked { color: #94a3b8; }
+.ship-locked { color: #cbd5e1; cursor: help; }
+/* automatic quotation shows as a grey hint; a typed one in bold */
+.items-table input.ship-quote-auto::placeholder { color: #64748b; opacity: 1; font-style: italic; }
+.items-table input.ship-quote-typed { font-weight: 700; color: #1d4ed8; }

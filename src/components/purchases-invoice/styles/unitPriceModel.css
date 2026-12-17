@@ -246,29 +246,41 @@
 .unit-price-table th:nth-child(5),
 .unit-price-table td:nth-child(5) { width: 140px; }
 
+/* Charge % */
 .unit-price-table th:nth-child(6),
-.unit-price-table td:nth-child(6) { width: 110px; }
+.unit-price-table td:nth-child(6) { width: 100px; }
 
+/* Currency */
 .unit-price-table th:nth-child(7),
-.unit-price-table td:nth-child(7) { width: 140px; }
+.unit-price-table td:nth-child(7) { width: 110px; }
 
+/* Exch. */
 .unit-price-table th:nth-child(8),
 .unit-price-table td:nth-child(8) { width: 140px; }
 
+/* Exch. OFR */
 .unit-price-table th:nth-child(9),
-.unit-price-table td:nth-child(9) { width: 90px; }
+.unit-price-table td:nth-child(9) { width: 140px; }
 
+/* ATC */
 .unit-price-table th:nth-child(10),
-.unit-price-table td:nth-child(10) { width: 130px; }
+.unit-price-table td:nth-child(10) { width: 90px; }
 
+/* Nb Tax */
 .unit-price-table th:nth-child(11),
-.unit-price-table td:nth-child(11) { width: 220px; }
+.unit-price-table td:nth-child(11) { width: 130px; }
 
+/* Supplier of Tax */
 .unit-price-table th:nth-child(12),
-.unit-price-table td:nth-child(12) { width: 140px; }
+.unit-price-table td:nth-child(12) { width: 220px; }
 
+/* Acc. Nb */
 .unit-price-table th:nth-child(13),
-.unit-price-table td:nth-child(13) { width: 120px; }
+.unit-price-table td:nth-child(13) { width: 140px; }
+
+/* Shipping */
+.unit-price-table th:nth-child(14),
+.unit-price-table td:nth-child(14) { width: 120px; }
 
 /* ===== Actions (sticky footer) ===== */
 .table-actions {
@@ -390,3 +402,6 @@
     width: 100%;
   }
 }
+
+/* Charge % column (read-only) */
+.unit-price-charge-pct { text-align: right; font-weight: 600; color: #334155; white-space: nowrap; font-variant-numeric: tabular-nums; }

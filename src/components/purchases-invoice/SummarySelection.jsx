@@ -24,6 +24,10 @@ const SummarySection = ({
   calculateFinalCost,
   calculatePriceCFROFR,
   calculateFinalCostOFR,
+
+  // Typed JV Amount ("" = automatic) — see the totals block below
+  jvAmount = "",
+  setJvAmount,
 }) => {
   const [collapsed, setCollapsed] = useState(false);
 
@@ -225,6 +229,45 @@ const SummarySection = ({
           <div className="totals">
             <p>Total Amount: ${safeMoney(invoiceType !== 'G' ? totalAmount * (1 + vatRate / 100) : totalAmount)}</p>
             <p>Offer Amount: ${safeMoney(invoiceType !== 'S' ? totalOfferAmount * (1 + vatRate / 100) : totalOfferAmount)}</p>
+
+            {/* The amounts the JV posts for the purchase. Empty = automatic
+                (what it posts today); typed = the JV uses that number. */}
+            {(() => {
+              // One JV Amount: G posts on the OFR side (offer total + VAT),
+              // the others on the normal side (items total + VAT; S's OFR
+              // side follows). RVR has no purchase JV.
+              if (invoiceType === "RVR") return null;
+              const vat = 1 + (Number(vatRate) || 0) / 100;
+              const auto = (Number(invoiceType === "G" ? totalOfferAmount : totalAmount) || 0) * vat;
+              const field = (label, value, setValue, auto) => (
+                <label className={`jv-amount-field${value !== "" ? " typed" : ""}`}>
+                  <span>{label}</span>
+                  <input
+                    type="number"
+                    value={value}
+                    placeholder={safeMoney(auto)}
+                    onChange={(e) => setValue?.(e.target.value)}
+                    onWheel={(e) => e.target.blur()}
+                    disabled={!isEditable}
+                    title={
+                      value === ""
+                        ? `Automatic: ${safeMoney(auto)}. Type to post a different amount in the JV.`
+                        : "The JV posts this amount. Clear it to go back to automatic."
+                    }
+                  />
+                  {value !== "" && isEditable && (
+                    <button type="button" className="jv-amount-reset" onClick={() => setValue?.("")} title="Back to automatic">
+                      ↺
+                    </button>
+                  )}
+                </label>
+              );
+              return (
+                <div className="jv-amounts">
+                  {field(invoiceType === "G" ? "JV Amount (OFR)" : "JV Amount", jvAmount, setJvAmount, auto)}
+                </div>
+              );
+            })()}
           </div>
         </div>
       </div>

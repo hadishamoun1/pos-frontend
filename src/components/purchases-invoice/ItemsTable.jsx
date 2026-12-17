@@ -16,9 +16,16 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import {
+  CONTAINER_TYPES,
+  computeContainerShipping,
+  mergeRows,
+  setSharedField,
+  unmergeRow,
+} from "./containerShipping";
 
 // --- SORTABLE ROW WRAPPER ---
-function SortableRow({ id, children, onContextMenu, isEditable, hidden }) {
+function SortableRow({ id, children, onContextMenu, isEditable, hidden, onClick, extraClass = "" }) {
   const {
     attributes,
     listeners,
@@ -41,7 +48,8 @@ function SortableRow({ id, children, onContextMenu, isEditable, hidden }) {
       ref={setNodeRef}
       style={style}
       onContextMenu={onContextMenu}
-      className={`${isDragging ? "is-dragging" : ""} ${hidden ? "row-filtered-out" : ""}`.trim()}
+      onClick={onClick}
+      className={`${isDragging ? "is-dragging" : ""} ${hidden ? "row-filtered-out" : ""} ${extraClass}`.trim()}
     >
       <td className="drag-handle-cell">
         {isEditable && (
@@ -69,6 +77,9 @@ export default function ItemsTable({
   exchangeRate,
   isEditable,
   invoiceType,
+  // مصروف shipping to share out over the containers; null = no Shipping row
+  // in مصروف → the shipping columns are locked.
+  shippingTotal = null,
 }) {
   const tableRef = useRef(null);
 
@@ -221,6 +232,52 @@ export default function ItemsTable({
     return th != null ? `${th} ملم ${name}` : name;
   };
 
+  // --- Container shipping (merged containers, % and shipping charge) ---
+  const rowKey = (it) => it.id || it._tempId;
+  const shipping = useMemo(() => computeContainerShipping(items, shippingTotal), [items, shippingTotal]);
+  const shippingLocked = shippingTotal === null || shippingTotal === undefined;
+  const LOCK_TIP = "Add a row ticked Shipping in مصروف to use these columns";
+  const shipByKey = useMemo(() => {
+    const m = new Map();
+    items.forEach((it, i) => m.set(rowKey(it), shipping[i]));
+    return m;
+  }, [items, shipping]);
+  // Row waiting for its merge partner (set by right-click → "Merge with…").
+  const [mergeSourceKey, setMergeSourceKey] = useState(null);
+  const mergeSourceIndex = mergeSourceKey ? items.findIndex((it) => rowKey(it) === mergeSourceKey) : -1;
+  useEffect(() => {
+    if (!mergeSourceKey) return;
+    const onKey = (e) => e.key === "Escape" && setMergeSourceKey(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mergeSourceKey]);
+  const pickMergeTarget = (index) => {
+    if (mergeSourceIndex < 0 || index === mergeSourceIndex) return;
+    setItems(mergeRows(items, mergeSourceIndex, index));
+    setMergeSourceKey(null);
+  };
+  const handleSharedChange = (index, field, value) => {
+    if (!isEditable) return;
+    const v =
+      field === "containerType"
+        ? value
+        : field === "shippingQuotation"
+        ? value === "" ? null : Number(value) // empty = automatic again
+        : value === "" ? 0 : Number(value);
+    setItems(setSharedField(items, index, field, v));
+  };
+  // Shipping % = shipping charge ÷ the row total, by invoice type (as the
+  // cost formulas do): G uses Total OFR; S, SR and RVR the normal Total
+  // (on S, Total OFR is just a copy of Total).
+  const shipPctUsesOfr = invoiceType === "G";
+  const shippingPct = (it) => {
+    const base = shipPctUsesOfr ? num(it.totalOFR, 0) : num(it.total, 0);
+    const charge = shipByKey.get(rowKey(it))?.charge ?? 0;
+    return base > 0 ? charge / base : 0;
+  };
+  const fmtMoney = (n) =>
+    Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
   const showSqm = invoiceType !== "G" && invoiceType !== "S";
   const showSqmOfr = invoiceType !== "RVR";
   const sqmEditable = isEditable && invoiceType === "SR";
@@ -261,6 +318,11 @@ export default function ItemsTable({
     total: { label: "Total", type: "number", getValue: (it) => num(it.total, 0) },
     totalOFR: { label: "Total OFR", type: "number", getValue: (it) => num(it.totalOFR, 0) },
     numberOfContainers: { label: "Nb of Containers", type: "number", getValue: (it) => num(it.numberOfContainers, 0) },
+    containerType: { label: "Container Type", type: "text", getValue: (it) => it.containerType || "" },
+    shippingQuotation: { label: "Shipping Quotation", type: "number", getValue: (it) => num(it.shippingQuotation, 0) },
+    containerPct: { label: "Container %", type: "number", getValue: (it) => (shipByKey.get(rowKey(it))?.pct ?? 0) * 100 },
+    shippingCharge: { label: "Shipping Charge", type: "number", getValue: (it) => shipByKey.get(rowKey(it))?.charge ?? 0 },
+    shippingPct: { label: "Shipping %", type: "number", getValue: (it) => shippingPct(it) * 100 },
   };
 
   const NUMBER_OPERATORS = [
@@ -294,6 +356,7 @@ export default function ItemsTable({
     ...(currency === "EURO" ? ["euroOfferPrice"] : []),
     ...(invoiceType !== "S" && invoiceType !== "RVR" ? ["priceOFR"] : []),
     "total", "totalOFR", "numberOfContainers",
+    "containerType", "shippingQuotation", "containerPct", "shippingCharge", "shippingPct",
   ];
 
   const [columnFilters, setColumnFilters] = useState({}); // { [columnKey]: { operator, val, val2 } }
@@ -583,6 +646,38 @@ export default function ItemsTable({
               </>
             )}
 
+            {isEditable && colFilterMenu.rowIndex != null && colFilterMenu.columnKey === "numberOfContainers" && (() => {
+              const ri = colFilterMenu.rowIndex;
+              const merged = !!shipping[ri]?.groupKey;
+              return (
+                <>
+                  <div className="column-filter-menu-divider" />
+                  <button
+                    type="button"
+                    className="column-filter-merge-btn"
+                    onClick={() => {
+                      setMergeSourceKey(rowKey(items[ri]));
+                      closeColumnFilterMenu();
+                    }}
+                  >
+                    Merge with…
+                  </button>
+                  {merged && (
+                    <button
+                      type="button"
+                      className="column-filter-merge-btn"
+                      onClick={() => {
+                        setItems(unmergeRow(items, ri));
+                        closeColumnFilterMenu();
+                      }}
+                    >
+                      Unmerge from container {shipping[ri].label}
+                    </button>
+                  )}
+                </>
+              );
+            })()}
+
             {canDelete && (
               <>
                 {def && <div className="column-filter-menu-divider" />}
@@ -601,6 +696,16 @@ export default function ItemsTable({
           </div>
         );
       })()}
+
+      {mergeSourceIndex >= 0 && (
+        <div className="merge-pick-banner">
+          <span>
+            Select the row to put in the same container as{" "}
+            <strong>{displayItemName(items[mergeSourceIndex])}</strong>
+          </span>
+          <button type="button" onClick={() => setMergeSourceKey(null)}>Cancel (Esc)</button>
+        </div>
+      )}
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <table ref={tableRef}>
@@ -622,6 +727,11 @@ export default function ItemsTable({
             <col className="col-total" />
             <col className="col-total-ofr" />
             <col className="col-containers" />
+            <col className="col-cont-type" />
+            <col className="col-ship-quote" />
+            <col className="col-cont-pct" />
+            <col className="col-ship-charge" />
+            <col className="col-ship-pct" />
           </colgroup>
           <thead>
             <tr>
@@ -641,7 +751,18 @@ export default function ItemsTable({
               {invoiceType !== "S" && invoiceType !== "RVR" && <th {...thFilterProps("priceOFR")}>Price OFR</th>}
               <th {...thFilterProps("total")}>Total</th>
               <th {...thFilterProps("totalOFR")}>Total OFR</th>
-              <th {...thFilterProps("numberOfContainers")}>Nb of Cont</th>
+              <th {...thFilterProps("numberOfContainers")} title="Right-click a cell to merge rows into one container">Nb of Cont</th>
+              <th {...thFilterProps("containerType")}>Container Type</th>
+              <th {...thFilterProps("shippingQuotation")} className={shippingLocked ? "th-ship-locked" : thFilterProps("shippingQuotation").className}>
+                {shippingLocked && "🔒 "}Shipping Quotation
+              </th>
+              <th {...thFilterProps("containerPct")} className={shippingLocked ? "th-ship-locked" : thFilterProps("containerPct").className}>
+                {shippingLocked && "🔒 "}Cont %
+              </th>
+              <th {...thFilterProps("shippingCharge")} className={shippingLocked ? "th-ship-locked" : thFilterProps("shippingCharge").className}>
+                {shippingLocked && "🔒 "}Shipping Charge
+              </th>
+              <th {...thFilterProps("shippingPct")} className={shippingLocked ? "th-ship-locked" : thFilterProps("shippingPct").className} title={`Shipping charge ÷ row ${shipPctUsesOfr ? "Total OFR" : "Total"}`}>{shippingLocked && "🔒 "}Ship %</th>
             </tr>
           </thead>
 
@@ -654,6 +775,12 @@ export default function ItemsTable({
                   isEditable={isEditable}
                   hidden={!matchesFilters(item)}
                   onContextMenu={(e) => handleCellContextMenu(e, index)}
+                  onClick={mergeSourceIndex >= 0 ? () => pickMergeTarget(index) : undefined}
+                  extraClass={[
+                    shipping[index]?.groupKey ? "row-merged-cont" : "",
+                    shipping[index]?.groupKey && shipping[index].isFirst ? "row-merged-first" : "",
+                    mergeSourceIndex >= 0 ? (index === mergeSourceIndex ? "row-merge-source" : "row-merge-pickable") : "",
+                  ].filter(Boolean).join(" ")}
                 >
                   <td style={{ direction: "rtl", textAlign: "right" }}>{displayItemName(item)}</td>
                   <td>{item.type}</td>
@@ -779,21 +906,97 @@ export default function ItemsTable({
                   )}
                   <td>{round2(item.total || 0).toFixed(2)}</td>
                   <td>{round2(item.totalOFR || 0).toFixed(2)}</td>
-                  <td>
-                    <input
-                      type="number"
-                      value={formatVal(item.numberOfContainers)}
-                      onChange={(e) => handleItemChange(index, "numberOfContainers", e.target.value)}
-                      onKeyDown={handleKeyDown}
-                      onWheel={handleWheel}
-                      disabled={!isEditable}
-                    />
-                  </td>
+                  {(() => {
+                    const sh = shipping[index] || {};
+                    const shared = !!sh.groupKey;
+                    const lead = !shared || sh.isFirst;
+                    return (
+                      <>
+                        <td className={shared ? "cell-merged-cont" : ""}>
+                          {shared && (
+                            <span className="merged-cont-badge" title={`Merged container ${sh.label} (${sh.size} rows)`}>
+                              Cont {sh.label}
+                            </span>
+                          )}
+                          {lead ? (
+                            <input
+                              type="number"
+                              value={formatVal(item.numberOfContainers)}
+                              onChange={(e) =>
+                                shared
+                                  ? handleSharedChange(index, "numberOfContainers", e.target.value)
+                                  : handleItemChange(index, "numberOfContainers", e.target.value)
+                              }
+                              onKeyDown={handleKeyDown}
+                              onWheel={handleWheel}
+                              disabled={!isEditable}
+                            />
+                          ) : (
+                            <span className="merged-cont-same">↳ same container</span>
+                          )}
+                        </td>
+                        <td className={shared ? "cell-merged-cont" : ""}>
+                          {lead ? (
+                            <select
+                              value={item.containerType || ""}
+                              onChange={(e) => handleSharedChange(index, "containerType", e.target.value)}
+                              disabled={!isEditable}
+                            >
+                              <option value="">—</option>
+                              {CONTAINER_TYPES.map((t) => (
+                                <option key={t} value={t}>{t}</option>
+                              ))}
+                              {item.containerType && !CONTAINER_TYPES.includes(item.containerType) && (
+                                <option value={item.containerType}>{item.containerType}</option>
+                              )}
+                            </select>
+                          ) : (
+                            <span className="merged-cont-same">{item.containerType || "—"}</span>
+                          )}
+                        </td>
+                        <td className={shared ? "cell-merged-cont" : ""}>
+                          {shippingLocked ? (
+                            <span className="ship-locked" title={LOCK_TIP}>—</span>
+                          ) : lead ? (
+                            <input
+                              type="number"
+                              className={sh.auto ? "ship-quote-auto" : "ship-quote-typed"}
+                              value={sh.auto ? "" : item.shippingQuotation ?? ""}
+                              placeholder={fmtMoney(sh.quotation)}
+                              onChange={(e) => handleSharedChange(index, "shippingQuotation", e.target.value)}
+                              onKeyDown={handleKeyDown}
+                              onWheel={handleWheel}
+                              disabled={!isEditable}
+                              title={
+                                sh.auto
+                                  ? `Automatic: ${fmtMoney(sh.quotation)} per container (shipping split equally). Type to set your own.`
+                                  : "Your quotation per container. Clear it to go back to automatic."
+                              }
+                            />
+                          ) : (
+                            <span className="merged-cont-same">{fmtMoney(sh.quotation)}</span>
+                          )}
+                        </td>
+                        <td className="cell-cont-pct">
+                          {shippingLocked ? <span className="ship-locked" title={LOCK_TIP}>—</span> : `${((sh.pct ?? 0) * 100).toFixed(1)}%`}
+                        </td>
+                        <td className="cell-ship-charge">
+                          {shippingLocked ? <span className="ship-locked" title={LOCK_TIP}>—</span> : fmtMoney(sh.charge)}
+                        </td>
+                        <td
+                          className="cell-cont-pct"
+                          title={`of ${shipPctUsesOfr ? "Total OFR" : "Total"}`}
+                        >
+                          {shippingLocked ? <span className="ship-locked" title={LOCK_TIP}>—</span> : `${(shippingPct(item) * 100).toFixed(2)}%`}
+                        </td>
+                      </>
+                    );
+                  })()}
                 </SortableRow>
               ))}
               {items.length > 0 && visibleCount === 0 && (
                 <tr className="items-table-empty-row">
-                  <td colSpan={20}>
+                  <td colSpan={25}>
                     No items match your filters.{" "}
                     <button type="button" className="items-filter-clear-inline" onClick={clearFilters}>
                       Clear filters

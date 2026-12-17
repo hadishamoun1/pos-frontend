@@ -54,3 +54,16 @@ export function effectiveChargeTotals(own, group, invoiceId, liveItemsTotal, liv
     chargesO: base.chargesO + g.chargesO * pO,
   };
 }
+
+// Charge % of one مصروف row, on the same base its cost formula divides by:
+//   Shipping rows → ÷ invoice items total            (as in the CFR)
+//   other rows    → ÷ (invoice items total + shipping) (as in the final cost)
+// `base` comes from the purchase page: { total, ship, share, useOfr } — G
+// invoices use the OFR figures; `share` is this invoice's part of a shared
+// row (1 if not shared).
+export function rowChargePercent(row, base) {
+  if (!base) return 0;
+  const amount = Number(base.useOfr ? row?.valueOFR : row?.value) || 0;
+  const denom = (Number(base.total) || 0) + (row?.shipping ? 0 : Number(base.ship) || 0);
+  return denom > 0 ? (amount * (Number(base.share) || 0) / denom) * 100 : 0;
+}
