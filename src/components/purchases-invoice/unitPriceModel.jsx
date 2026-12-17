@@ -6,6 +6,7 @@ import React, {
   useRef,
   useCallback,
 } from "react";
+import { createPortal } from "react-dom";
 import "./styles/unitPriceModel.css";
 import ChargeGroupPanel from "./ChargeGroupPanel";
 import { rowChargePercent } from "./chargeGroup";
@@ -75,13 +76,38 @@ export default function UnitPriceModal({
   const handleRowContext = (e, index) => {
     e.preventDefault();
     if (!isEditable) return;
+    // keep the menu inside the window
+    const MENU_W = 190;
+    const MENU_H = 60;
     setDeleteMenu({
       visible: true,
-      x: e.clientX,
-      y: e.clientY,
+      x: Math.min(e.clientX, window.innerWidth - MENU_W - 8),
+      y: Math.min(e.clientY, window.innerHeight - MENU_H - 8),
       rowIndex: index,
     });
   };
+
+  // close the menu on outside click / Esc / scroll / resize
+  useEffect(() => {
+    if (!deleteMenu.visible) return undefined;
+    const close = () => closeDeleteMenu();
+    const onKey = (e) => {
+      if (e.key === "Escape") close();
+    };
+    const onDown = (e) => {
+      if (!e.target.closest?.(".unit-price-row-menu")) close();
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [deleteMenu.visible]);
 
   // Delete one row
   const handleDeleteRow = () => {
@@ -826,19 +852,28 @@ export default function UnitPriceModal({
           </table>
         </div>
 
-        {deleteMenu.visible && (
-          <div
-            className="context-menu-purchases"
-            style={{
-              position: "absolute",
-              top: deleteMenu.y,
-              left: deleteMenu.x,
-              zIndex: 1000,
-            }}
-          >
-            <button onClick={handleDeleteRow}>Delete Row</button>
-          </div>
-        )}
+        {deleteMenu.visible &&
+          createPortal(
+            <div
+              className="context-menu-purchases unit-price-row-menu"
+              style={{
+                position: "fixed",
+                top: deleteMenu.y,
+                left: deleteMenu.x,
+                zIndex: 5000,
+              }}
+              onContextMenu={(e) => e.preventDefault()}
+            >
+              <div className="unit-price-row-menu-title">
+                Row {deleteMenu.rowIndex + 1}
+                {safeRows[deleteMenu.rowIndex]?.chargeName
+                  ? ` — ${safeRows[deleteMenu.rowIndex].chargeName}`
+                  : ""}
+              </div>
+              <button onClick={handleDeleteRow}>🗑 Delete Row</button>
+            </div>,
+            document.body
+          )}
 
         <div className="table-actions">
           <button

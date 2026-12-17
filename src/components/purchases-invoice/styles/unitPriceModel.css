@@ -366,6 +366,22 @@
   background: rgba(185, 28, 28, 0.08);
 }
 
+.unit-price-row-menu {
+  min-width: 190px;
+}
+
+.unit-price-row-menu-title {
+  padding: 6px 10px 4px;
+  font-size: 12px;
+  color: #64748b;
+  border-bottom: 1px solid #f1f5f9;
+  margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 260px;
+}
+
 /* ===== Responsive ===== */
 @media (max-width: 900px) {
   .unit-price-modal-content {
