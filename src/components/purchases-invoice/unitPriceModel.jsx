@@ -590,6 +590,18 @@ export default function UnitPriceModal({
   const sharedIdx = allIdx.filter((i) => !safeRows[i]?.notShared);
   const ownIdx = allIdx.filter((i) => !!safeRows[i]?.notShared);
 
+  const chargeGroupPanel = (
+    <ChargeGroupPanel
+      invoiceId={invoiceId}
+      chargeGroup={chargeGroup}
+      onChargeGroupChange={onChargeGroupChange}
+      onOpenInvoice={onOpenInvoice}
+      rows={safeRows}
+      liveItemsTotal={liveItemsTotal}
+      liveOfferTotal={liveOfferTotal}
+    />
+  );
+
   const renderTable = (indices) => (
           <div className="unit-price-table-container">
             <table className="unit-price-table">
@@ -865,18 +877,11 @@ export default function UnitPriceModal({
         )}
       </div>
 
-        <ChargeGroupPanel
-          invoiceId={invoiceId}
-          chargeGroup={chargeGroup}
-          onChargeGroupChange={onChargeGroupChange}
-          onOpenInvoice={onOpenInvoice}
-          rows={safeRows}
-          liveItemsTotal={liveItemsTotal}
-          liveOfferTotal={liveOfferTotal}
-        />
+        {!splitOwner && chargeGroupPanel}
 
         {splitOwner ? (
-          <>
+          <div className="upm-sections">
+            {chargeGroupPanel}
             <section className="upm-section upm-section-shared">
               <div className="upm-section-head">
                 <span className="upm-section-icon" aria-hidden="true">🔗</span>
@@ -930,7 +935,7 @@ export default function UnitPriceModal({
                 + Add charge for this invoice only
               </button>
             </section>
-          </>
+          </div>
         ) : (
           renderTable(allIdx)
         )}

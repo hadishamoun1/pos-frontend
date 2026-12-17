@@ -487,3 +487,17 @@
 
 .context-menu-purchases button.unit-price-row-menu-move { color: #0f172a; }
 .context-menu-purchases button.unit-price-row-menu-move:hover { background: rgba(37, 99, 235, 0.08); }
+
+/* The two sections scroll together inside the fixed-height panel */
+.upm-sections {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.upm-sections .unit-price-table-container {
+  flex: none;
+  overflow-x: auto;
+  overflow-y: visible;
+}
+.upm-section .unit-price-table { overflow: visible; }
