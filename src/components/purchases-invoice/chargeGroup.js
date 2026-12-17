@@ -38,15 +38,24 @@ export function groupPercent(group, invoiceId, liveItemsTotal, liveOfferTotal) {
 }
 
 // The charge totals the cost formulas should use for this invoice.
-//   owner:  its rows are the group's → its share of them
+//   owner:  its shared rows are the group's → its share of them, plus its
+//           "this invoice only" rows (ownerOnly) in full
 //   member: its own rows + its share of the owner's
-export function effectiveChargeTotals(own, group, invoiceId, liveItemsTotal, liveOfferTotal) {
+export function effectiveChargeTotals(own, group, invoiceId, liveItemsTotal, liveOfferTotal, ownerOnly = null) {
   if (!group?.role) return own;
   const { pN, pO, hasOthers } = groupPercent(group, invoiceId, liveItemsTotal, liveOfferTotal);
   if (!hasOthers) return own;
   const isOwner = group.role === "owner";
-  const g = isOwner ? own : group.groupTotals || own;
-  const base = isOwner ? { shipN: 0, chargesN: 0, shipO: 0, chargesO: 0 } : own;
+  const only = ownerOnly || { shipN: 0, chargesN: 0, shipO: 0, chargesO: 0 };
+  const g = isOwner
+    ? {
+        shipN: own.shipN - only.shipN,
+        chargesN: own.chargesN - only.chargesN,
+        shipO: own.shipO - only.shipO,
+        chargesO: own.chargesO - only.chargesO,
+      }
+    : group.groupTotals || own;
+  const base = isOwner ? only : own;
   return {
     shipN: base.shipN + g.shipN * pN,
     chargesN: base.chargesN + g.chargesN * pN,
@@ -65,5 +74,7 @@ export function rowChargePercent(row, base) {
   if (!base) return 0;
   const amount = Number(base.useOfr ? row?.valueOFR : row?.value) || 0;
   const denom = (Number(base.total) || 0) + (row?.shipping ? 0 : Number(base.ship) || 0);
-  return denom > 0 ? (amount * (Number(base.share) || 0) / denom) * 100 : 0;
+  // a "this invoice only" row is never split → full amount
+  const share = row?.notShared ? 1 : Number(base.share) || 0;
+  return denom > 0 ? (amount * share / denom) * 100 : 0;
 }

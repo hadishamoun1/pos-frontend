@@ -1072,6 +1072,7 @@ unitPriceRows: (unitPriceRows || []).map((row) => ({
   supplierId: row.supplierId != null ? Number(row.supplierId) : null,
 
   shipping: !!row.shipping,
+  notShared: !!row.notShared,
 
   // ✅✅✅ THIS IS WHAT YOU WERE MISSING
   taxAccountId: row.taxAccountId != null ? Number(row.taxAccountId) : null,
@@ -1420,6 +1421,7 @@ setUnitPriceRows(
     addToItemCost: !!r.addToItemCost,
     invoiceNbTax: r.invoiceNbTax ?? "",
     shipping: !!r.shipping,
+    notShared: !!r.notShared,
 
     supplierId: r.supplierId ?? null,
 
@@ -1560,6 +1562,7 @@ setUnitPriceRows(
     addToItemCost: !!r.addToItemCost,
     invoiceNbTax: r.invoiceNbTax ?? "",
     shipping: !!r.shipping,
+    notShared: !!r.notShared,
 
     supplierId: r.supplierId ?? null,
 
@@ -1659,7 +1662,8 @@ setUnitPriceRows(
         chargeGroup,
         selectedInvoiceId,
         itemsTotalAmount,
-        totalOfferAmount
+        totalOfferAmount,
+        rowTotals((unitPriceRows || []).filter((r) => r.notShared))
       );
       // — normal (value) —
       setShippingCostComputed(t.shipN);
@@ -1677,7 +1681,7 @@ setUnitPriceRows(
   // The shipping to share out: the مصروف rows ticked Shipping (or, in a shared
   // charges group, this invoice's share) — G invoices use the OFR value.
   // No shipping row → the container shipping columns stay locked.
-  const shipSource = effectiveChargeTotals(rowTotals(unitPriceRows), chargeGroup, selectedInvoiceId, itemsTotalAmount, totalOfferAmount);
+  const shipSource = effectiveChargeTotals(rowTotals(unitPriceRows), chargeGroup, selectedInvoiceId, itemsTotalAmount, totalOfferAmount, rowTotals((unitPriceRows || []).filter((r) => r.notShared)));
   const shippingUnlocked =
     (unitPriceRows || []).some((r) => r.shipping) ||
     (chargeGroup?.role === "member" && (chargeGroup.groupRows || []).some((r) => r.shipping));

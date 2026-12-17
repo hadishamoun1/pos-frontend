@@ -168,7 +168,8 @@ function OwnerEditor({ invoiceId, group, onChange, rows, liveItemsTotal, liveOff
     draft.length !== savedMembers.length || draft.some((d) => !savedMembers.some((s) => s.id === d.id));
 
   // Live preview: this invoice's unsaved items + its current (unsaved) rows.
-  const t = rowTotals(rows);
+  // (rows under "Charges for this invoice only" are not split)
+  const t = rowTotals((rows || []).filter((r) => !r.notShared));
   const parts = [
     { id: invoiceId, number: "This invoice", itemsTotal: liveItemsTotal, offerTotal: liveOfferTotal, self: true },
     ...draft,

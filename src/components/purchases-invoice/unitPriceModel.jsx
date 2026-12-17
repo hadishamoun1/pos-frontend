@@ -3,7 +3,6 @@ import React, {
   useEffect,
   useMemo,
   useState,
-  useRef,
   useCallback,
 } from "react";
 import { createPortal } from "react-dom";
@@ -47,8 +46,6 @@ export default function UnitPriceModal({
 
   const safeRows = rows ?? [];
 
-  // 🔹 ref for keyboard navigation
-  const tableRef = useRef(null);
 
   // ───────────────────────────── helpers ─────────────────────────────
   const setRows = (updater) => {
@@ -78,7 +75,7 @@ export default function UnitPriceModal({
     if (!isEditable) return;
     // keep the menu inside the window
     const MENU_W = 190;
-    const MENU_H = 60;
+    const MENU_H = 110;
     setDeleteMenu({
       visible: true,
       x: Math.min(e.clientX, window.innerWidth - MENU_W - 8),
@@ -109,6 +106,14 @@ export default function UnitPriceModal({
     };
   }, [deleteMenu.visible]);
 
+  // Owner of a shared group: move a row between "shared" and "this invoice only"
+  const handleMoveRow = () => {
+    if (deleteMenu.rowIndex == null) return;
+    const idx = deleteMenu.rowIndex;
+    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, notShared: !r.notShared } : r)));
+    closeDeleteMenu();
+  };
+
   // Delete one row
   const handleDeleteRow = () => {
     if (deleteMenu.rowIndex == null) return;
@@ -117,10 +122,11 @@ export default function UnitPriceModal({
   };
 
   // Add a blank row
-  const handleAddRow = () => {
+  const handleAddRow = (notShared = false) => {
     setRows((prev) => [
       ...prev,
       {
+        notShared: !!notShared,
         id: undefined,
         purchaseInvoiceSettingId: null,
         chargeName: "",
@@ -275,6 +281,7 @@ export default function UnitPriceModal({
             supplierOfTax: "",
             accNbOfSupplier: "",
             shipping: !!r.shipping,
+            notShared: !!r.notShared,
 
             // persisted selection
             taxAccountId,
@@ -543,7 +550,7 @@ export default function UnitPriceModal({
       e.preventDefault();
     }
 
-    const root = tableRef.current;
+    const root = target.closest("table");
     if (!root) return;
 
     const focusable = Array.from(
@@ -555,7 +562,7 @@ export default function UnitPriceModal({
     const idx = focusable.indexOf(target);
     if (idx === -1) return;
 
-    const numRows = safeRows.length;
+    const numRows = root.querySelectorAll("tbody tr").length;
     const colsPerRow = numRows > 0 ? Math.round(focusable.length / numRows) : focusable.length;
 
     let targetIdx;
@@ -571,6 +578,278 @@ export default function UnitPriceModal({
   }, [safeRows.length]);
 
   if (!isVisible) return null;
+
+  // Owner of a shared-charges group: its مصروف is shown as two tables —
+  // charges split with the other invoices, and charges for this invoice only
+  // (rows with notShared, counted 100% here and never split).
+  const memberNumbers = (chargeGroup?.participants || [])
+    .filter((p) => !p.isOwner)
+    .map((p) => p.number);
+  const splitOwner = chargeGroup?.role === "owner" && memberNumbers.length > 0;
+  const allIdx = safeRows.map((_, i) => i);
+  const sharedIdx = allIdx.filter((i) => !safeRows[i]?.notShared);
+  const ownIdx = allIdx.filter((i) => !!safeRows[i]?.notShared);
+
+  const renderTable = (indices) => (
+          <div className="unit-price-table-container">
+            <table className="unit-price-table">
+              <thead>
+                <tr>
+                  <th>Charge Name</th>
+                  <th>Charge Account</th>
+                  <th>Type</th>
+                  <th>Value</th>
+                  <th>Value OFR</th>
+                  <th title="Shipping rows: charge ÷ invoice items total. Other rows: charge ÷ (items total + shipping)">Charge %</th>
+                  <th>Currency</th>
+                  <th>Exch.</th>
+                  <th>Exch. OFR</th>
+                  <th>ATC</th>
+                  <th>Nb Tax</th>
+                  <th>Supplier of Tax</th>
+                  <th>Acc. Nb</th>
+                  <th>Shipping</th>
+                </tr>
+              </thead>
+  
+              <tbody>
+                {indices.map((i) => {
+                  const r = safeRows[i];
+                  return (
+                  <tr key={i} onContextMenu={(e) => handleRowContext(e, i)}>
+                    <td>
+                      <input
+                        disabled={!isEditable}
+                        value={r.chargeName || ""}
+                        onChange={(e) =>
+                          handleInput(i, "chargeName", e.target.value)
+                        }
+                        onKeyDown={handleEnterNav}
+                      />
+                    </td>
+  
+                    {/* Charge Account (JV Debit uses row.accountId) */}
+                    <td>
+                      <select
+                        disabled={!isEditable}
+                        value={r.accountId || ""}
+                        onChange={(e) =>
+                          handleAccountChange(i, e.target.value, e)
+                        }
+                        onKeyDown={handleEnterNav}
+                      >
+                        <option value="">Select Account</option>
+                        {renderAccountOptions(accounts)}
+                      </select>
+                    </td>
+  
+                    <td>
+                      <select
+                        disabled={!isEditable}
+                        value={r.chargeType || "amount"}
+                        onChange={(e) =>
+                          handleInput(i, "chargeType", e.target.value)
+                        }
+                        onKeyDown={handleEnterNav}
+                      >
+                        <option value="amount">Amount</option>
+                        <option value="percent">Percent</option>
+                      </select>
+                    </td>
+  
+                    <td>
+                      <input
+                        disabled={!isEditable}
+                        type="number"
+                        value={r.value ?? 0}
+                        onChange={(e) => handleInput(i, "value", e.target.value)}
+                        onKeyDown={handleEnterNav}
+                        onWheel={(e) => e.target.blur()}
+                      />
+                    </td>
+  
+                    <td>
+                      <input
+                        disabled={!isEditable}
+                        type="number"
+                        value={r.valueOFR ?? 0}
+                        onChange={(e) =>
+                          handleInput(i, "valueOFR", e.target.value)
+                        }
+                        onKeyDown={handleEnterNav}
+                        onWheel={(e) => e.target.blur()}
+                      />
+                    </td>
+  
+                    <td className="unit-price-charge-pct">
+                      {rowChargePercent(r, chargePctBase).toFixed(2)}%
+                    </td>
+  
+                    <td>
+                      <select
+                        disabled={!isEditable}
+                        value={(r.currency || "usd").toLowerCase()}
+                        onChange={(e) =>
+                          handleInput(i, "currency", e.target.value)
+                        }
+                        onKeyDown={handleEnterNav}
+                      >
+                        <option value="usd">USD</option>
+                        <option value="euro">Euro</option>
+                        <option value="ll">LL</option>
+                      </select>
+                    </td>
+  
+                    <td>
+                      <input
+                        disabled={!isEditable}
+                        type="number"
+                        value={r.valueExch ?? 0}
+                        onChange={(e) =>
+                          handleInput(i, "valueExch", e.target.value)
+                        }
+                        onKeyDown={handleEnterNav}
+                        onWheel={(e) => e.target.blur()}
+                      />
+                    </td>
+  
+                    <td>
+                      <input
+                        disabled={!isEditable}
+                        type="number"
+                        value={r.valueExchOFR ?? 0}
+                        onChange={(e) =>
+                          handleInput(i, "valueExchOFR", e.target.value)
+                        }
+                        onKeyDown={handleEnterNav}
+                        onWheel={(e) => e.target.blur()}
+                      />
+                    </td>
+  
+                    <td>
+                      <input
+                        disabled={!isEditable}
+                        type="checkbox"
+                        checked={!!r.addToItemCost}
+                        onChange={() => handleToggle(i, "addToItemCost")}
+                        onKeyDown={handleEnterNav}
+                      />
+                    </td>
+  
+                    <td>
+                      <input
+                        disabled={!isEditable}
+                        value={r.invoiceNbTax || ""}
+                        onChange={(e) =>
+                          handleInput(i, "invoiceNbTax", e.target.value)
+                        }
+                        onKeyDown={handleEnterNav}
+                      />
+                    </td>
+  
+                    {/* ✅ Supplier of Tax: Suppliers + 4619 Accounts + 2233 Accounts + 181 Accounts */}
+                    <td>
+                      <select
+                        disabled={!isEditable}
+                        value={
+                          r.taxAccountId
+                            ? `acc:${r.taxAccountId}`
+                            : r.taxSupplierId
+                            ? `sup:${r.taxSupplierId}`
+                            : ""
+                        }
+                        onChange={(e) =>
+                          handleSupplierOfTaxChange(i, e.target.value)
+                        }
+                        onKeyDown={handleEnterNav}
+                      >
+                        <option value="">-- select --</option>
+  
+                        <optgroup label="Suppliers">
+                          {supplierOptions.map((s) => (
+                            <option key={`sup:${s.id}`} value={`sup:${s.id}`}>
+                              {s.supplierName}
+                            </option>
+                          ))}
+                        </optgroup>
+  
+                        <optgroup label="4619 Accounts">
+                          {taxAccounts4619.map((a) => (
+                            <option key={`acc:${a.id}`} value={`acc:${a.id}`}>
+                              {a.accountNumber} – {a.accountName}
+                            </option>
+                          ))}
+                        </optgroup>
+  
+                        <optgroup label="2233 Accounts">
+                          {taxAccounts2233.map((a) => (
+                            <option key={`acc:${a.id}`} value={`acc:${a.id}`}>
+                              {a.accountNumber} – {a.accountName}
+                            </option>
+                          ))}
+                        </optgroup>
+  
+                        <optgroup label="181 Accounts">
+                          {taxAccounts181.map((a) => (
+                            <option key={`acc:${a.id}`} value={`acc:${a.id}`}>
+                              {a.accountNumber} – {a.accountName}
+                            </option>
+                          ))}
+                        </optgroup>
+  
+                        <optgroup label="53 Accounts">
+                          {taxAccounts53.map((a) => (
+                            <option key={`acc:${a.id}`} value={`acc:${a.id}`}>
+                              {a.accountNumber} – {a.accountName}
+                            </option>
+                          ))}
+                        </optgroup>
+  
+                        <optgroup label="221 Accounts">
+                          {taxAccounts221.map((a) => (
+                            <option key={`acc:${a.id}`} value={`acc:${a.id}`}>
+                              {a.accountNumber} – {a.accountName}
+                            </option>
+                          ))}
+                        </optgroup>
+  
+                        <optgroup label="146 Accounts">
+                          {taxAccounts146.map((a) => (
+                            <option key={`acc:${a.id}`} value={`acc:${a.id}`}>
+                              {a.accountNumber} – {a.accountName}
+                            </option>
+                          ))}
+                        </optgroup>
+                      </select>
+                    </td>
+  
+                    {/* Acc Nb: type an account number to auto-select in Supplier of Tax dropdown */}
+                    <td>
+                      <input
+                        disabled={!isEditable}
+                        value={r.accNbOfSupplier || ""}
+                        placeholder="Acct #"
+                        onChange={(e) => handleAccNbInput(i, e.target.value)}
+                        onKeyDown={handleEnterNav}
+                      />
+                    </td>
+  
+                    <td>
+                      <input
+                        disabled={!isEditable}
+                        type="checkbox"
+                        checked={!!r.shipping}
+                        onChange={() => handleToggle(i, "shipping")}
+                        onKeyDown={handleEnterNav}
+                      />
+                    </td>
+                  </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+  );
 
   const modalBody = (
     <div
@@ -596,261 +875,65 @@ export default function UnitPriceModal({
           liveOfferTotal={liveOfferTotal}
         />
 
-        <div className="unit-price-table-container">
-          <table className="unit-price-table" ref={tableRef}>
-            <thead>
-              <tr>
-                <th>Charge Name</th>
-                <th>Charge Account</th>
-                <th>Type</th>
-                <th>Value</th>
-                <th>Value OFR</th>
-                <th title="Shipping rows: charge ÷ invoice items total. Other rows: charge ÷ (items total + shipping)">Charge %</th>
-                <th>Currency</th>
-                <th>Exch.</th>
-                <th>Exch. OFR</th>
-                <th>ATC</th>
-                <th>Nb Tax</th>
-                <th>Supplier of Tax</th>
-                <th>Acc. Nb</th>
-                <th>Shipping</th>
-              </tr>
-            </thead>
+        {splitOwner ? (
+          <>
+            <section className="upm-section upm-section-shared">
+              <div className="upm-section-head">
+                <span className="upm-section-icon" aria-hidden="true">🔗</span>
+                <div className="upm-section-text">
+                  <strong>Shared charges</strong>
+                  <span>
+                    Split with {memberNumbers.join(", ")} by items total — for item cost only.
+                  </span>
+                </div>
+                <span className="upm-section-count">{sharedIdx.length} {sharedIdx.length === 1 ? "charge" : "charges"}</span>
+              </div>
+              {sharedIdx.length > 0 ? (
+                renderTable(sharedIdx)
+              ) : (
+                <div className="upm-section-empty">No shared charges yet.</div>
+              )}
+              <button
+                type="button"
+                className="upm-section-add"
+                disabled={!isEditable}
+                onClick={() => handleAddRow(false)}
+              >
+                + Add shared charge
+              </button>
+            </section>
 
-            <tbody>
-              {safeRows.map((r, i) => (
-                <tr key={i} onContextMenu={(e) => handleRowContext(e, i)}>
-                  <td>
-                    <input
-                      disabled={!isEditable}
-                      value={r.chargeName || ""}
-                      onChange={(e) =>
-                        handleInput(i, "chargeName", e.target.value)
-                      }
-                      onKeyDown={handleEnterNav}
-                    />
-                  </td>
-
-                  {/* Charge Account (JV Debit uses row.accountId) */}
-                  <td>
-                    <select
-                      disabled={!isEditable}
-                      value={r.accountId || ""}
-                      onChange={(e) =>
-                        handleAccountChange(i, e.target.value, e)
-                      }
-                      onKeyDown={handleEnterNav}
-                    >
-                      <option value="">Select Account</option>
-                      {renderAccountOptions(accounts)}
-                    </select>
-                  </td>
-
-                  <td>
-                    <select
-                      disabled={!isEditable}
-                      value={r.chargeType || "amount"}
-                      onChange={(e) =>
-                        handleInput(i, "chargeType", e.target.value)
-                      }
-                      onKeyDown={handleEnterNav}
-                    >
-                      <option value="amount">Amount</option>
-                      <option value="percent">Percent</option>
-                    </select>
-                  </td>
-
-                  <td>
-                    <input
-                      disabled={!isEditable}
-                      type="number"
-                      value={r.value ?? 0}
-                      onChange={(e) => handleInput(i, "value", e.target.value)}
-                      onKeyDown={handleEnterNav}
-                      onWheel={(e) => e.target.blur()}
-                    />
-                  </td>
-
-                  <td>
-                    <input
-                      disabled={!isEditable}
-                      type="number"
-                      value={r.valueOFR ?? 0}
-                      onChange={(e) =>
-                        handleInput(i, "valueOFR", e.target.value)
-                      }
-                      onKeyDown={handleEnterNav}
-                      onWheel={(e) => e.target.blur()}
-                    />
-                  </td>
-
-                  <td className="unit-price-charge-pct">
-                    {rowChargePercent(r, chargePctBase).toFixed(2)}%
-                  </td>
-
-                  <td>
-                    <select
-                      disabled={!isEditable}
-                      value={(r.currency || "usd").toLowerCase()}
-                      onChange={(e) =>
-                        handleInput(i, "currency", e.target.value)
-                      }
-                      onKeyDown={handleEnterNav}
-                    >
-                      <option value="usd">USD</option>
-                      <option value="euro">Euro</option>
-                      <option value="ll">LL</option>
-                    </select>
-                  </td>
-
-                  <td>
-                    <input
-                      disabled={!isEditable}
-                      type="number"
-                      value={r.valueExch ?? 0}
-                      onChange={(e) =>
-                        handleInput(i, "valueExch", e.target.value)
-                      }
-                      onKeyDown={handleEnterNav}
-                      onWheel={(e) => e.target.blur()}
-                    />
-                  </td>
-
-                  <td>
-                    <input
-                      disabled={!isEditable}
-                      type="number"
-                      value={r.valueExchOFR ?? 0}
-                      onChange={(e) =>
-                        handleInput(i, "valueExchOFR", e.target.value)
-                      }
-                      onKeyDown={handleEnterNav}
-                      onWheel={(e) => e.target.blur()}
-                    />
-                  </td>
-
-                  <td>
-                    <input
-                      disabled={!isEditable}
-                      type="checkbox"
-                      checked={!!r.addToItemCost}
-                      onChange={() => handleToggle(i, "addToItemCost")}
-                      onKeyDown={handleEnterNav}
-                    />
-                  </td>
-
-                  <td>
-                    <input
-                      disabled={!isEditable}
-                      value={r.invoiceNbTax || ""}
-                      onChange={(e) =>
-                        handleInput(i, "invoiceNbTax", e.target.value)
-                      }
-                      onKeyDown={handleEnterNav}
-                    />
-                  </td>
-
-                  {/* ✅ Supplier of Tax: Suppliers + 4619 Accounts + 2233 Accounts + 181 Accounts */}
-                  <td>
-                    <select
-                      disabled={!isEditable}
-                      value={
-                        r.taxAccountId
-                          ? `acc:${r.taxAccountId}`
-                          : r.taxSupplierId
-                          ? `sup:${r.taxSupplierId}`
-                          : ""
-                      }
-                      onChange={(e) =>
-                        handleSupplierOfTaxChange(i, e.target.value)
-                      }
-                      onKeyDown={handleEnterNav}
-                    >
-                      <option value="">-- select --</option>
-
-                      <optgroup label="Suppliers">
-                        {supplierOptions.map((s) => (
-                          <option key={`sup:${s.id}`} value={`sup:${s.id}`}>
-                            {s.supplierName}
-                          </option>
-                        ))}
-                      </optgroup>
-
-                      <optgroup label="4619 Accounts">
-                        {taxAccounts4619.map((a) => (
-                          <option key={`acc:${a.id}`} value={`acc:${a.id}`}>
-                            {a.accountNumber} – {a.accountName}
-                          </option>
-                        ))}
-                      </optgroup>
-
-                      <optgroup label="2233 Accounts">
-                        {taxAccounts2233.map((a) => (
-                          <option key={`acc:${a.id}`} value={`acc:${a.id}`}>
-                            {a.accountNumber} – {a.accountName}
-                          </option>
-                        ))}
-                      </optgroup>
-
-                      <optgroup label="181 Accounts">
-                        {taxAccounts181.map((a) => (
-                          <option key={`acc:${a.id}`} value={`acc:${a.id}`}>
-                            {a.accountNumber} – {a.accountName}
-                          </option>
-                        ))}
-                      </optgroup>
-
-                      <optgroup label="53 Accounts">
-                        {taxAccounts53.map((a) => (
-                          <option key={`acc:${a.id}`} value={`acc:${a.id}`}>
-                            {a.accountNumber} – {a.accountName}
-                          </option>
-                        ))}
-                      </optgroup>
-
-                      <optgroup label="221 Accounts">
-                        {taxAccounts221.map((a) => (
-                          <option key={`acc:${a.id}`} value={`acc:${a.id}`}>
-                            {a.accountNumber} – {a.accountName}
-                          </option>
-                        ))}
-                      </optgroup>
-
-                      <optgroup label="146 Accounts">
-                        {taxAccounts146.map((a) => (
-                          <option key={`acc:${a.id}`} value={`acc:${a.id}`}>
-                            {a.accountNumber} – {a.accountName}
-                          </option>
-                        ))}
-                      </optgroup>
-                    </select>
-                  </td>
-
-                  {/* Acc Nb: type an account number to auto-select in Supplier of Tax dropdown */}
-                  <td>
-                    <input
-                      disabled={!isEditable}
-                      value={r.accNbOfSupplier || ""}
-                      placeholder="Acct #"
-                      onChange={(e) => handleAccNbInput(i, e.target.value)}
-                      onKeyDown={handleEnterNav}
-                    />
-                  </td>
-
-                  <td>
-                    <input
-                      disabled={!isEditable}
-                      type="checkbox"
-                      checked={!!r.shipping}
-                      onChange={() => handleToggle(i, "shipping")}
-                      onKeyDown={handleEnterNav}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            <section className="upm-section upm-section-own">
+              <div className="upm-section-head">
+                <span className="upm-section-icon" aria-hidden="true">📄</span>
+                <div className="upm-section-text">
+                  <strong>Charges for this invoice only</strong>
+                  <span>
+                    Count 100% on this invoice — not split with {memberNumbers.join(", ")}.
+                  </span>
+                </div>
+                <span className="upm-section-count">{ownIdx.length} {ownIdx.length === 1 ? "charge" : "charges"}</span>
+              </div>
+              {ownIdx.length > 0 ? (
+                renderTable(ownIdx)
+              ) : (
+                <div className="upm-section-empty">
+                  No charges for this invoice only. Add one below, or right-click a shared charge → “Move to this invoice only”.
+                </div>
+              )}
+              <button
+                type="button"
+                className="upm-section-add"
+                disabled={!isEditable}
+                onClick={() => handleAddRow(true)}
+              >
+                + Add charge for this invoice only
+              </button>
+            </section>
+          </>
+        ) : (
+          renderTable(allIdx)
+        )}
 
         {deleteMenu.visible &&
           createPortal(
@@ -870,19 +953,26 @@ export default function UnitPriceModal({
                   ? ` — ${safeRows[deleteMenu.rowIndex].chargeName}`
                   : ""}
               </div>
+              {splitOwner && (
+                <button className="unit-price-row-menu-move" onClick={handleMoveRow}>
+                  {safeRows[deleteMenu.rowIndex]?.notShared
+                    ? "🔗 Move to shared charges"
+                    : "📄 Move to this invoice only"}
+                </button>
+              )}
               <button onClick={handleDeleteRow}>🗑 Delete Row</button>
             </div>,
             document.body
           )}
 
         <div className="table-actions">
-          <button
+          {!splitOwner && <button
             className="unit-price-add-row-button"
             disabled={!isEditable}
-            onClick={handleAddRow}
+            onClick={() => handleAddRow(false)}
           >
             + Add Row
-          </button>
+          </button>}
           <button
             className="unit-price-load-settings-button"
             disabled={!isEditable}
