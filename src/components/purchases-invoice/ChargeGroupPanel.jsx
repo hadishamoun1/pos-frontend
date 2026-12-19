@@ -5,16 +5,17 @@
 //   • Otherwise: pick the invoices that share this invoice's charges, with a
 //     live preview of how the add-to-cost and shipping charges split.
 //
-// The split is for item COST only (by items total); accounting posts the
+// The split is for item COST only (by items total or by weight); accounting posts the
 // charges once, in full, in this invoice's JV. See chargeGroup.js.
 import React, { useEffect, useMemo, useState } from "react";
 import { axiosClient } from "../api/axiosClient";
 import { hasPerm } from "../auth/authz";
-import { rowTotals } from "./chargeGroup";
+import { groupPercent, rowTotals } from "./chargeGroup";
 import "./styles/chargeGroupPanel.css";
 
 const fmt = (n) =>
   Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtTons = (n) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 4 });
 const pctText = (p) => `${(Number(p || 0) * 100).toFixed(1)}%`;
 
 export default function ChargeGroupPanel({
@@ -53,11 +54,9 @@ export default function ChargeGroupPanel({
 // ── Member: locked, read-only share ────────────────────────────────────
 function MemberNotice({ group, invoiceId, onOpenInvoice, liveItemsTotal, liveOfferTotal }) {
   const owner = group.owner || {};
-  const others = (group.participants || []).filter((p) => p.id !== invoiceId);
-  const oN = others.reduce((s, p) => s + Number(p.itemsTotal || 0), 0);
-  const oO = others.reduce((s, p) => s + Number(p.offerTotal || 0), 0);
-  const pN = liveItemsTotal + oN > 0 ? liveItemsTotal / (liveItemsTotal + oN) : 0;
-  const pO = liveOfferTotal + oO > 0 ? liveOfferTotal / (liveOfferTotal + oO) : 0;
+  const { pN, pO } = groupPercent(group, invoiceId, liveItemsTotal, liveOfferTotal);
+  const byWeight = group.splitBy === "weight";
+  const myWeight = (group.participants || []).find((p) => p.id === invoiceId)?.weight;
   const costRows = (group.groupRows || []).filter((r) => r.addToItemCost || r.shipping);
   const tot = costRows.reduce(
     (t, r) => ({ v: t.v + r.value * pN, o: t.o + r.valueOFR * pO }),
@@ -78,7 +77,7 @@ function MemberNotice({ group, invoiceId, onOpenInvoice, liveItemsTotal, liveOff
       </div>
 
       <div className="cgp-sub">
-        This invoice's share: <strong>{pctText(pN)}</strong> of the shipment (by items total)
+        This invoice's share: <strong>{pctText(pN)}</strong> of the shipment ({byWeight ? `by weight: ${fmtTons(myWeight)} tons` : "by invoice amount"})
         {Math.abs(pO - pN) > 0.0005 && <> · OFR {pctText(pO)}</>}. Used for item cost only — the charges are
         posted in full in {owner.number}'s journal voucher.
       </div>
@@ -133,6 +132,14 @@ function OwnerEditor({ invoiceId, group, onChange, rows, liveItemsTotal, liveOff
     [group]
   );
   const [draft, setDraft] = useState(savedMembers);
+  // How to split: "amount" (items total) or "weight" (tons typed per invoice)
+  const savedSplitBy = group?.splitBy === "weight" ? "weight" : "amount";
+  const savedWeights = useMemo(
+    () => Object.fromEntries((group?.participants || []).map((p) => [p.id, p.weight == null ? "" : String(p.weight)])),
+    [group]
+  );
+  const [splitBy, setSplitBy] = useState(savedSplitBy);
+  const [weights, setWeights] = useState(savedWeights);
   const [open, setOpen] = useState(savedMembers.length > 0);
   const [q, setQ] = useState("");
   const [candidates, setCandidates] = useState([]);
@@ -142,8 +149,10 @@ function OwnerEditor({ invoiceId, group, onChange, rows, liveItemsTotal, liveOff
 
   useEffect(() => {
     setDraft(savedMembers);
+    setSplitBy(savedSplitBy);
+    setWeights(savedWeights);
     if (savedMembers.length) setOpen(true);
-  }, [savedMembers]);
+  }, [savedMembers, savedSplitBy, savedWeights]);
 
   // Search (debounced) while the picker is open.
   useEffect(() => {
@@ -164,8 +173,8 @@ function OwnerEditor({ invoiceId, group, onChange, rows, liveItemsTotal, liveOff
   }, [open, q, invoiceId, canManage]);
 
   const draftIds = new Set(draft.map((d) => d.id));
-  const dirty =
-    draft.length !== savedMembers.length || draft.some((d) => !savedMembers.some((s) => s.id === d.id));
+  const byWeight = splitBy === "weight";
+  const weightOf = (id) => Number(weights[id]) || 0;
 
   // Live preview: this invoice's unsaved items + its current (unsaved) rows.
   // (rows under "Charges for this invoice only" are not split)
@@ -174,8 +183,17 @@ function OwnerEditor({ invoiceId, group, onChange, rows, liveItemsTotal, liveOff
     { id: invoiceId, number: "This invoice", itemsTotal: liveItemsTotal, offerTotal: liveOfferTotal, self: true },
     ...draft,
   ];
-  const gN = parts.reduce((s, p) => s + Number(p.itemsTotal || 0), 0);
-  const gO = parts.reduce((s, p) => s + Number(p.offerTotal || 0), 0);
+  const baseN = (p) => (byWeight ? weightOf(p.id) : Number(p.itemsTotal || 0));
+  const baseO = (p) => (byWeight ? weightOf(p.id) : Number(p.offerTotal || 0));
+  const gN = parts.reduce((s, p) => s + baseN(p), 0);
+  const gO = parts.reduce((s, p) => s + baseO(p), 0);
+  const weightMissing = draft.length > 0 && byWeight && parts.some((p) => !(weightOf(p.id) > 0));
+  const dirty =
+    draft.length !== savedMembers.length ||
+    draft.some((d) => !savedMembers.some((s) => s.id === d.id)) ||
+    (draft.length > 0 &&
+      (splitBy !== savedSplitBy ||
+        (byWeight && parts.some((p) => weightOf(p.id) !== (Number(savedWeights[p.id]) || 0)))));
 
   const save = async () => {
     setSaving(true);
@@ -183,6 +201,8 @@ function OwnerEditor({ invoiceId, group, onChange, rows, liveItemsTotal, liveOff
     try {
       const { data } = await axiosClient.put(`/purchase-invoices/${invoiceId}/charge-group`, {
         memberIds: draft.map((d) => d.id),
+        splitBy,
+        ...(byWeight && { weights: parts.map((p) => ({ id: p.id, weight: weightOf(p.id) || null })) }),
       });
       onChange?.(data?.role ? data : null);
     } catch (e) {
@@ -211,7 +231,7 @@ function OwnerEditor({ invoiceId, group, onChange, rows, liveItemsTotal, liveOff
         <div className="cgp-body">
           <div className="cgp-sub">
             The <strong>Add to cost</strong> and <strong>Shipping</strong> charges below are split across these invoices by
-            each one's items total, for item cost only. The journal voucher still posts every charge once, in full, in this
+            {byWeight ? "each one's weight in tons" : "each one's invoice amount (items total)"}, for item cost only. The journal voucher still posts every charge once, in full, in this
             invoice — together with the other invoices' purchase amounts.
           </div>
 
@@ -251,12 +271,34 @@ function OwnerEditor({ invoiceId, group, onChange, rows, liveItemsTotal, liveOff
             </div>
           )}
 
+          {draft.length > 0 && (
+            <div className="cgp-split" role="group" aria-label="Split charges by">
+              <span className="cgp-split-label">Split by</span>
+              {[
+                ["amount", "Invoice amount"],
+                ["weight", "Weight (tons)"],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`cgp-split-opt ${splitBy === value ? "active" : ""}`}
+                  aria-pressed={splitBy === value}
+                  disabled={!canManage}
+                  onClick={() => setSplitBy(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+
           {draft.length > 0 ? (
             <table className="cgp-table">
               <thead>
                 <tr>
                   <th>Invoice</th>
                   <th className="num">Items total</th>
+                  {byWeight && <th className="num">Weight (tons)</th>}
                   <th className="num">%</th>
                   <th className="num">Shipping share</th>
                   <th className="num">Add-to-cost share</th>
@@ -265,8 +307,8 @@ function OwnerEditor({ invoiceId, group, onChange, rows, liveItemsTotal, liveOff
               </thead>
               <tbody>
                 {parts.map((p) => {
-                  const pN = gN > 0 ? Number(p.itemsTotal || 0) / gN : 0;
-                  const pO = gO > 0 ? Number(p.offerTotal || 0) / gO : 0;
+                  const pN = gN > 0 ? baseN(p) / gN : 0;
+                  const pO = gO > 0 ? baseO(p) / gO : 0;
                   return (
                     <tr key={p.id} className={p.self ? "cgp-self" : ""}>
                       <td>
@@ -279,9 +321,25 @@ function OwnerEditor({ invoiceId, group, onChange, rows, liveItemsTotal, liveOff
                         )}
                       </td>
                       <td className="num">{fmt(p.itemsTotal)}</td>
-                      <td className="num">{pctText(pN)}</td>
-                      <td className="num" title={`OFR ${fmt(t.shipO * pO)}`}>{fmt(t.shipN * pN)}</td>
-                      <td className="num cgp-strong" title={`OFR ${fmt(t.chargesO * pO)}`}>{fmt(t.chargesN * pN)}</td>
+                      {byWeight && (
+                        <td className="num">
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            className={`cgp-weight ${weightOf(p.id) > 0 ? "" : "missing"}`}
+                            aria-label={`Weight in tons, ${p.number}`}
+                            placeholder="Tons"
+                            disabled={!canManage}
+                            value={weights[p.id] ?? ""}
+                            onChange={(e) => setWeights((w) => ({ ...w, [p.id]: e.target.value }))}
+                            onWheel={(e) => e.currentTarget.blur()}
+                          />
+                        </td>
+                      )}
+                      <td className="num">{weightMissing ? "—" : pctText(pN)}</td>
+                      <td className="num" title={`OFR ${fmt(t.shipO * pO)}`}>{weightMissing ? "—" : fmt(t.shipN * pN)}</td>
+                      <td className="num cgp-strong" title={`OFR ${fmt(t.chargesO * pO)}`}>{weightMissing ? "—" : fmt(t.chargesN * pN)}</td>
                       {canManage && (
                         <td className="num">
                           {!p.self && (
@@ -303,7 +361,8 @@ function OwnerEditor({ invoiceId, group, onChange, rows, liveItemsTotal, liveOff
               <tfoot>
                 <tr>
                   <td>Total</td>
-                  <td className="num">{fmt(gN)}</td>
+                  <td className="num">{fmt(parts.reduce((s, p) => s + Number(p.itemsTotal || 0), 0))}</td>
+                  {byWeight && <td className="num">{fmtTons(gN)}</td>}
                   <td className="num">100%</td>
                   <td className="num">{fmt(t.shipN)}</td>
                   <td className="num">{fmt(t.chargesN)}</td>
@@ -320,9 +379,11 @@ function OwnerEditor({ invoiceId, group, onChange, rows, liveItemsTotal, liveOff
           {canManage && (
             <div className="cgp-actions">
               <span className="cgp-muted">
-                The split uses this invoice's saved charges — after changing charges, save the invoice too.
+                {weightMissing
+                  ? "Enter the weight in tons of every invoice to save."
+                  : "The split uses this invoice's saved charges — after changing charges, save the invoice too."}
               </span>
-              <button type="button" className="cgp-btn cgp-btn-primary" disabled={!dirty || saving} onClick={save}>
+              <button type="button" className="cgp-btn cgp-btn-primary" disabled={!dirty || saving || weightMissing} onClick={save}>
                 {saving ? "Saving…" : "Save sharing"}
               </button>
             </div>

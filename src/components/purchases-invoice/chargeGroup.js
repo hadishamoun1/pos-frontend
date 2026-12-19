@@ -3,7 +3,8 @@
 // The owner invoice holds the group's charges (full amounts; posted once in
 // its JV). For item COST, its add-to-cost and shipping charges are split
 // across the owner and the invoices sharing them, by each one's items total
-// (Value charges) / offer total (OFR charges). The cost formulas then run as
+// (Value charges) / offer total (OFR charges) — or by each one's weight in
+// tons, when the owner chose that (group.splitBy === "weight"). The cost formulas then run as
 // usual on each invoice's share.
 
 const share = (part, whole) => (whole > 0 ? part / whole : 0);
@@ -28,6 +29,12 @@ export function rowTotals(rows) {
 // totals and the other invoices' saved totals.
 export function groupPercent(group, invoiceId, liveItemsTotal, liveOfferTotal) {
   const others = (group?.participants || []).filter((p) => p.id !== invoiceId);
+  if (group?.splitBy === "weight") {
+    const w = (p) => Number(p?.weight) || 0;
+    const mine = w((group.participants || []).find((p) => p.id === invoiceId));
+    const p = share(mine, mine + others.reduce((s, x) => s + w(x), 0));
+    return { pN: p, pO: p, hasOthers: others.length > 0 };
+  }
   const oN = others.reduce((s, p) => s + (Number(p.itemsTotal) || 0), 0);
   const oO = others.reduce((s, p) => s + (Number(p.offerTotal) || 0), 0);
   return {

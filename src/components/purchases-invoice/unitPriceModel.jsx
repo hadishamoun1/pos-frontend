@@ -888,7 +888,7 @@ export default function UnitPriceModal({
                 <div className="upm-section-text">
                   <strong>Shared charges</strong>
                   <span>
-                    Split with {memberNumbers.join(", ")} by items total — for item cost only.
+                    Split with {memberNumbers.join(", ")} by {chargeGroup?.splitBy === "weight" ? "weight (tons)" : "invoice amount"} — for item cost only.
                   </span>
                 </div>
                 <span className="upm-section-count">{sharedIdx.length} {sharedIdx.length === 1 ? "charge" : "charges"}</span>
