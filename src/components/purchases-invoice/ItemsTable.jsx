@@ -234,7 +234,7 @@ export default function ItemsTable({
 
   // --- Container shipping (merged containers, % and shipping charge) ---
   const rowKey = (it) => it.id || it._tempId;
-  const shipping = useMemo(() => computeContainerShipping(items, shippingTotal), [items, shippingTotal]);
+  const shipping = useMemo(() => computeContainerShipping(items, shippingTotal, invoiceType === "G"), [items, shippingTotal, invoiceType]);
   const shippingLocked = shippingTotal === null || shippingTotal === undefined;
   const LOCK_TIP = "Add a row ticked Shipping in مصروف to use these columns";
   const shipByKey = useMemo(() => {
@@ -969,7 +969,7 @@ export default function ItemsTable({
                               disabled={!isEditable}
                               title={
                                 sh.auto
-                                  ? `Automatic: ${fmtMoney(sh.quotation)} per container (shipping split equally). Type to set your own.`
+                                  ? `Automatic: shipping split by row value (row total ÷ total of the rows without a quotation) — ${fmtMoney(sh.quotation)} per container. Type to set your own.`
                                   : "Your quotation per container. Clear it to go back to automatic."
                               }
                             />

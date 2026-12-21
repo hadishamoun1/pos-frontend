@@ -8,11 +8,13 @@
 // A row on its own is 100% of its containers.
 //
 // The shipping comes from the مصروف rows ticked Shipping (`totalShipping`);
-// without one the columns are locked and everything is 0. Quotations are
-// automatic — the shipping split equally per container — unless typed in
-// (shippingQuotation not null = typed). Typed ones keep their value and the
-// rest of the shipping is split equally over the other containers, so the
-// charges always add up to the مصروف shipping. CFR then uses each row's
+// without one the columns are locked and everything is 0. A container with a
+// typed quotation (shippingQuotation not null) keeps
+//   charge = container % × quotation × Nb of Cont.
+// The shipping left after the typed ones goes to the rows WITHOUT a typed
+// quotation by value: charge = left × row total ÷ total of those rows (Total
+// OFR on G — useOfr). With nothing typed that is row total ÷ invoice items
+// total × shipping. The charges always add up to the مصروف shipping. CFR then uses each row's
 // Ship % (purchases-invoice.jsx / backend charge-group.ts).
 
 export const CONTAINER_TYPES = [
@@ -41,10 +43,12 @@ export const isManualQuote = (v) => v !== null && v !== undefined && v !== "";
 // For each row: { pct, charge, quotation, auto, groupKey, label, isFirst, size }
 //   label  — merged container number (1, 2, …) in table order; null if alone
 //   isFirst — first row of its merged container (where the shared inputs sit)
-//   quotation / auto — the per-container quotation used, and whether it's
-//                      the automatic equal share
+//   quotation / auto — the per-container quotation used (for an automatic
+//                      row: its container's charge ÷ Nb of Cont), and whether
+//                      it's automatic (split by value)
 // `totalShipping` null/undefined = locked (no shipping row in مصروف).
-export function computeContainerShipping(items, totalShipping = null) {
+// `useOfr` — G invoices: rows' value is their Total OFR.
+export function computeContainerShipping(items, totalShipping = null, useOfr = false) {
   const groups = new Map(); // key -> { rows: [index], qty }
   (items || []).forEach((it, i) => {
     const k = it?.containerGroup;
@@ -70,20 +74,34 @@ export function computeContainerShipping(items, totalShipping = null) {
     return g && g.rows.length > 1 ? g.rows[0] : i;
   };
 
-  // Automatic quotation: what's left of the shipping after the typed
-  // quotations, split equally over the remaining containers.
-  let autoQuote = 0;
+  // Rows without a typed quotation share what's left after the typed ones,
+  // by their value.
+  const isAutoRow = (it, i) => !isManualQuote((items[leadOf(it, i)] || it).shippingQuotation);
+  const rowValue = (it) => num(useOfr ? it?.totalOFR : it?.totalAmount);
+  let left = 0;
+  let autoValue = 0;
+  let autoRows = 0;
   if (!locked) {
     let typed = 0;
-    let autoContainers = 0;
     (items || []).forEach((it, i) => {
-      if (leadOf(it, i) !== i) return; // count each container once
-      const containers = num(it.numberOfContainers) || 1;
-      if (isManualQuote(it.shippingQuotation)) typed += num(it.shippingQuotation) * containers;
-      else autoContainers += containers;
+      if (isAutoRow(it, i)) {
+        autoValue += rowValue(it);
+        autoRows += 1;
+      } else if (leadOf(it, i) === i) {
+        typed += num(it.shippingQuotation) * (num(it.numberOfContainers) || 1); // each container once
+      }
     });
-    autoQuote = autoContainers > 0 ? Math.max(0, num(totalShipping) - typed) / autoContainers : 0;
+    left = Math.max(0, num(totalShipping) - typed);
   }
+  // no values yet → split equally by row
+  const autoCharge = (it) =>
+    autoValue > 0 ? (left * rowValue(it)) / autoValue : autoRows > 0 ? left / autoRows : 0;
+  const autoContainerCharge = new Map(); // lead index -> container's charge
+  (items || []).forEach((it, i) => {
+    if (locked || !isAutoRow(it, i)) return;
+    const lead = leadOf(it, i);
+    autoContainerCharge.set(lead, (autoContainerCharge.get(lead) || 0) + autoCharge(it));
+  });
 
   return (items || []).map((it, i) => {
     const k = it?.containerGroup;
@@ -91,15 +109,20 @@ export function computeContainerShipping(items, totalShipping = null) {
     const merged = !!(g && g.rows.length > 1);
     const first = merged ? items[g.rows[0]] : it;
     const auto = !isManualQuote(first.shippingQuotation);
-    const quotation = locked ? 0 : auto ? autoQuote : num(first.shippingQuotation);
     const containers = num(first.numberOfContainers) || 1;
     const pct = merged ? (g.qty > 0 ? num(it.quantity) / g.qty : 0) : 1;
+    const quotation = locked
+      ? 0
+      : auto
+      ? (autoContainerCharge.get(merged ? g.rows[0] : i) || 0) / containers
+      : num(first.shippingQuotation);
+    const charge = locked ? 0 : auto ? autoCharge(it) : pct * quotation * containers;
     return {
       pct,
       quotation,
       auto,
       locked,
-      charge: Math.round(pct * quotation * containers * 100) / 100,
+      charge: Math.round(charge * 100) / 100,
       groupKey: merged ? k : null,
       label: merged ? labels.get(k) : null,
       isFirst: !merged || g.rows[0] === i,

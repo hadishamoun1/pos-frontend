@@ -993,7 +993,7 @@ const handleToggleProformaCompleted = async () => {
       const grandTotal = totalAmount + calculatedVatAmount;
 
       const jvIsOfr = ((type === "PR" || isPurchaseReturn) ? returnBaseType : type) === "G";
-      const containerShip = computeContainerShipping(items, containerShippingTotal);
+      const containerShip = computeContainerShipping(items, containerShippingTotal, containerShipUsesOfr);
       const enrichedItems = items.map((item, idx) => ({
         itemVariantId: item.dimensionId,
         quantity: item.quantity,
@@ -1685,10 +1685,12 @@ setUnitPriceRows(
   const shippingUnlocked =
     (unitPriceRows || []).some((r) => r.shipping) ||
     (chargeGroup?.role === "member" && (chargeGroup.groupRows || []).some((r) => r.shipping));
+  // G: rows split the shipping by their Total OFR (as Ship % does)
+  const containerShipUsesOfr = ((invoiceType === "PR" || isPurchaseReturn) ? returnBaseType : invoiceType) === "G";
   const containerShippingTotal = shippingUnlocked
     ? (((invoiceType === "PR" || isPurchaseReturn) ? returnBaseType : invoiceType) === "G" ? shipSource.shipO : shipSource.shipN)
     : null;
-  const rowShipping = computeContainerShipping(items, containerShippingTotal);
+  const rowShipping = computeContainerShipping(items, containerShippingTotal, containerShipUsesOfr);
 
   // Base for each مصروف row's Charge %: items total + shipping (OFR on G).
   // On the invoice holding shared charges, a row counts only this invoice's
