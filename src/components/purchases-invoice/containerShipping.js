@@ -77,7 +77,8 @@ export function computeContainerShipping(items, totalShipping = null, useOfr = f
   // Rows without a typed quotation share what's left after the typed ones,
   // by their value.
   const isAutoRow = (it, i) => !isManualQuote((items[leadOf(it, i)] || it).shippingQuotation);
-  const rowValue = (it) => num(useOfr ? it?.totalOFR : it?.totalAmount);
+  // page rows keep their total in `total`; saved rows (server) in `totalAmount`
+  const rowValue = (it) => num(useOfr ? it?.totalOFR : it?.total ?? it?.totalAmount);
   let left = 0;
   let autoValue = 0;
   let autoRows = 0;
