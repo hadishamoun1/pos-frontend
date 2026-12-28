@@ -232,6 +232,7 @@ export const ar = {
       journalAudit: "مراجعة القيود",
       exchangeRateAudit: "مراجعة سعر الصرف",
       receivableDuplicateAudit: "مراجعة المقبوضات المكررة",
+      tvaSubmissions: "تصاريح الضريبة TVA",
     },
   },
 

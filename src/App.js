@@ -44,6 +44,7 @@ const InvoiceTypeConverter     = lazy(() => import("./components/settings/Invoic
 const ReceivableTypeConverter  = lazy(() => import("./components/settings/ReceivableTypeConverter"));
 const ReceivableSequenceAudit  = lazy(() => import("./components/settings/ReceivableSequenceAudit"));
 const JournalAudit             = lazy(() => import("./components/settings/JournalAudit"));
+const TvaSubmissions           = lazy(() => import("./components/tva-submissions/TvaSubmissions"));
 const ExchangeRateAudit        = lazy(() => import("./components/settings/ExchangeRateAudit"));
 const ReceivableDuplicateAudit = lazy(() => import("./components/settings/ReceivableDuplicateAudit"));
 const CashCollectionsPage      = lazy(() => import("./components/cash-collection/CashCollectionsPage"));
@@ -127,6 +128,14 @@ function App() {
                     element={
                       hasPerm("receivableSequenceAudit.view")
                         ? <ReceivableSequenceAudit />
+                        : <Navigate to="/dashboard" replace />
+                    }
+                  />
+                  <Route
+                    path="/tva-submissions"
+                    element={
+                      hasPerm("tvaSubmissions.view")
+                        ? <TvaSubmissions />
                         : <Navigate to="/dashboard" replace />
                     }
                   />

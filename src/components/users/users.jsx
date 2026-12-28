@@ -33,6 +33,7 @@ const PERMISSION_GROUPS = [
       "employeeFiles.view",
       "cashFlow.view",
       "activity.view",
+      "tvaSubmissions.view",
       "rvrRandomizer.view",
       "rvrRecievables.view",
       "warehouseStock.view",
@@ -185,6 +186,14 @@ const PERMISSION_GROUPS = [
       "journalAudit.view",
       "exchangeRateAudit.view",
       "receivableDuplicateAudit.view",
+    ],
+  },
+  {
+    title: "TVA Submissions Permissions",
+    description: "View saved TVA quarters and what changed since; save new submissions and delete them.",
+    perms: [
+      "tvaSubmissions.view",
+      "tvaSubmissions.manage",
     ],
   },
   {

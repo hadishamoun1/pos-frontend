@@ -42,6 +42,7 @@ const sections = [
   { key: "cashCollections",   path: "/cash-collections",   image: "/assets/cashCollection.png",   perm: "cashFlow.view" },
   { key: "employeeFiles",     path: "/employee-files",     image: "/assets/employeesFiles.png",     perm: "employeeFiles.view" },
   { key: "activityMonitor",   path: "/activity-monitor",   image: "/assets/activityMonitor.png",   perm: "activity.view" },
+  { key: "tvaSubmissions",    path: "/tva-submissions",    image: "/assets/reports.png",           perm: "tvaSubmissions.view" },
   { key: "users",             path: "/users",              image: "/assets/users.png",       perm: "users.manage" },
   { key: "faceEnroll",        path: "/face-enroll",        image: "/assets/faceLogin.png",        perm: "faceEnroll.view" },
   { key: "recording",         path: "/recording",          image: "/assets/recording.png",          perm: "recording.view" },

@@ -230,6 +230,7 @@ export const en = {
       cashCollections: "Cash Collections",
       employeeFiles: "Employee Files",
       activityMonitor: "Activity Monitor",
+      tvaSubmissions: "TVA Submissions",
       users: "Users",
       faceEnroll: "Face Login Enrollment",
       recording: "Recording Control",

@@ -1,0 +1,230 @@
+/* TVA Submissions page (tva-*) */
+.tva-page { min-height: 100vh; background: #f1f5f9; color: #0f172a; font-size: 14px; }
+.tva-top {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 14px 24px; background: #fff; border-bottom: 1px solid #e2e8f0;
+}
+.tva-top h1 { margin: 0; font-size: 19px; }
+.tva-top-hint { color: #64748b; font-size: 13px; }
+.tva-back { color: #2563eb; text-decoration: none; font-weight: 600; }
+.tva-back:hover { text-decoration: underline; }
+
+.tva-layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 18px; padding: 18px 24px; max-width: 1600px; margin: 0 auto; }
+@media (max-width: 1000px) { .tva-layout { grid-template-columns: 1fr; } }
+.tva-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.tva-compare { display: flex; flex-direction: column; gap: 16px; }
+
+.tva-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; }
+.tva-empty { padding: 40px; text-align: center; color: #64748b; }
+.tva-pad { padding: 12px 16px; }
+.tva-muted { color: #64748b; }
+.small { font-size: 11.5px; }
+.nowrap { white-space: nowrap; }
+.tva-ok { color: #16a34a; font-weight: 600; }
+.tva-warn { color: #b45309; font-weight: 600; }
+.tva-error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: 8px; padding: 10px 14px; }
+.tva-top + .tva-error { margin: 12px 24px 0; }
+
+/* side list */
+.tva-side { align-self: start; position: sticky; top: 12px; }
+.tva-side h3 {
+  margin: 0; padding: 12px 16px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px;
+  color: #64748b; border-bottom: 1px solid #f1f5f9;
+}
+.tva-new-btn { margin: 12px 14px; width: calc(100% - 28px); }
+.tva-sub {
+  display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left;
+  padding: 11px 16px; border: none; border-top: 1px solid #f1f5f9; border-left: 4px solid transparent;
+  background: none; font: inherit; color: inherit; cursor: pointer;
+}
+.tva-sub:hover { background: #f8fafc; }
+.tva-sub.active { background: #eff6ff; border-left-color: #2563eb; }
+.tva-sub b { font-size: 14px; }
+.tva-sub span { font-size: 12px; color: #64748b; }
+.tva-sub .tva-warn, .tva-sub .tva-ok { font-size: 12px; margin-top: 2px; }
+.tva-sub .tva-warn { color: #b45309; }
+.tva-sub .tva-ok { color: #16a34a; }
+
+/* buttons */
+.tva-btn {
+  border: 1px solid #cbd5e1; background: #fff; color: #0f172a; border-radius: 8px;
+  padding: 7px 13px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.tva-btn:hover:not(:disabled) { border-color: #2563eb; color: #2563eb; }
+.tva-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.tva-btn-primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+.tva-btn-primary:hover:not(:disabled) { background: #1d4ed8; color: #fff; }
+.tva-btn-danger { color: #b91c1c; }
+.tva-btn-danger:hover:not(:disabled) { border-color: #b91c1c; color: #b91c1c; background: #fef2f2; }
+.tva-btn-sm { padding: 4px 10px; font-size: 12.5px; }
+
+/* header + stats */
+.tva-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; padding: 16px 18px; }
+.tva-head h2 { margin: 0 0 4px; font-size: 20px; }
+.tva-head-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tva-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #334155; }
+.tva-inline select { padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
+.tva-notes { margin-top: 6px; color: #334155; font-size: 13px; }
+
+.tva-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 0 18px 16px; }
+@media (max-width: 900px) { .tva-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tva-stat { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; }
+.tva-stat .l { font-size: 12px; color: #64748b; }
+.tva-stat .v { font-size: 21px; font-weight: 700; margin-top: 2px; }
+.tva-stat .tva-stat-text { font-size: 15px; }
+.tva-stat.hl { background: #fff7ed; border-color: #fed7aa; }
+.tva-stat.hl .v { color: #c2410c; }
+.tva-stat.good { background: #f0fdf4; border-color: #bbf7d0; }
+.tva-stat.good .v { color: #15803d; }
+.tva-note { margin: 0 18px 16px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; border-radius: 10px; padding: 10px 14px; font-size: 13px; }
+
+/* sections + tables */
+.tva-section-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 12px 16px; border-bottom: 1px solid #f1f5f9;
+}
+.tva-section-head h3 { margin: 0; font-size: 15px; }
+.tva-table { width: 100%; border-collapse: collapse; }
+.tva-table th {
+  text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.3px; color: #64748b;
+  padding: 8px 12px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; white-space: nowrap;
+}
+.tva-table th.grp { text-align: center; border-left: 1px solid #e2e8f0; }
+.tva-table td { padding: 8px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+.tva-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tva-table tfoot td { font-weight: 700; background: #f8fafc; border-top: 2px solid #e2e8f0; }
+.diff.pos { color: #15803d; font-weight: 700; }
+.diff.neg { color: #b91c1c; font-weight: 700; }
+.diff.zero { color: #94a3b8; }
+
+.tva-accounts tbody tr { cursor: pointer; }
+.tva-accounts .acc-chg { background: #fffbeb; }
+.tva-accounts .acc-chg:hover { background: #fef3c7; }
+.tva-accounts .acc-ok td { color: #475569; }
+.tva-accounts .acc-ok:hover { background: #f8fafc; }
+.tva-accounts .acc-sel td { box-shadow: inset 0 0 0 9999px rgba(37, 99, 235, 0.08); }
+.tva-accounts .acc-sel td:first-child { border-left: 3px solid #2563eb; }
+.cell-chg { font-weight: 700; color: #c2410c; }
+.tva-caret {
+  border: none; background: none; cursor: pointer; color: #64748b; width: 20px; padding: 0; margin-right: 2px; font-size: 12px;
+}
+.tva-caret-space { display: inline-block; width: 22px; }
+.tva-caret-text { color: #94a3b8; display: inline-block; width: 14px; }
+
+.tva-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.tva-chip {
+  border: 1px solid #cbd5e1; background: #fff; border-radius: 999px; padding: 4px 11px;
+  font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.tva-chip.on { background: #0f172a; border-color: #0f172a; color: #fff; }
+.tva-chip:disabled { opacity: 0.4; cursor: default; }
+
+.tva-docs .doc-row { cursor: pointer; }
+.tva-docs .doc-row:hover { background: #f8fafc; }
+.tva-docs .party { max-width: 230px; }
+.tva-type { font-size: 11px; border-radius: 4px; padding: 1px 6px; margin-left: 2px; white-space: nowrap; }
+.tva-type.t-invoice { background: #e0e7ff; color: #3730a3; }
+.tva-type.t-purchase { background: #dcfce7; color: #166534; }
+.tva-type.t-jv { background: #f1f5f9; color: #334155; }
+.tva-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.tva-pill.changed { background: #fef3c7; color: #92400e; }
+.tva-pill.added { background: #dcfce7; color: #166534; }
+.tva-pill.deleted { background: #fee2e2; color: #991b1b; }
+.tva-pill.moved { background: #ede9fe; color: #5b21b6; margin-left: 6px; }
+td > .tva-pill.moved { margin-left: 0; }
+.tva-user { display: inline-block; background: #eef2ff; color: #3730a3; border-radius: 4px; padding: 1px 6px; margin: 0 4px 2px 0; font-size: 12px; }
+
+.doc-hist td { background: #f8fafc; }
+.tva-hist { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; background: #fff; margin: 2px 0 6px 16px; }
+.tva-hist-title { font-weight: 700; font-size: 12.5px; margin-bottom: 6px; }
+.tva-hist ul { list-style: none; margin: 0; padding: 0; border-left: 2px solid #cbd5e1; }
+.tva-hist li { position: relative; padding: 6px 0 10px 16px; }
+.tva-hist li::before { content: ""; position: absolute; left: -6px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: #2563eb; }
+.tva-hist-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px; }
+.tva-hist-head .t { font-weight: 700; font-variant-numeric: tabular-nums; }
+.tva-hist-head .u { color: #3730a3; font-weight: 600; }
+.tva-hist-head .d { color: #475569; }
+
+/* new submission */
+.tva-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 0 18px 16px; }
+@media (max-width: 900px) { .tva-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tva-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: #334155; font-weight: 600; }
+.tva-form input, .tva-form select { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; font-weight: 400; }
+.tva-form-wide { grid-column: 1 / -1; }
+.tva-preview { margin: 0 18px 16px; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; }
+.tva-preview-title { padding: 10px 14px; font-weight: 700; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
+.tva-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 0 18px 16px; }
+.tva-new > .tva-error { margin: 0 18px 16px; }
+
+/* print */
+@media print {
+  .tva-noprint, .tva-side, .tva-top { display: none !important; }
+  .tva-page { background: #fff; }
+  .tva-layout { display: block; padding: 0; }
+  .tva-card { border: none; border-radius: 0; break-inside: auto; }
+  .tva-table th, .tva-table td { padding: 4px 6px; font-size: 11px; }
+  .tva-accounts .acc-chg, .tva-accounts .acc-sel td { background: none; box-shadow: none; }
+}
+
+/* example-style accounts table */
+.tva-note-ok { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+.tva-side-tag { color: #94a3b8; font-size: 11px; font-weight: 600; margin-left: 2px; }
+.tva-accounts td:last-child { white-space: nowrap; }
+.tva-section-head h3 .small { font-weight: 400; margin-left: 6px; }
+
+/* full document list of an account */
+.tva-search { flex: 1; min-width: 200px; max-width: 320px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
+.tva-pill.same { background: #f0fdf4; color: #15803d; }
+.tva-docs .doc-same { cursor: default; }
+.tva-docs .doc-same td { color: #475569; }
+.tva-docs .doc-chg { background: #fffbeb; }
+.tva-docs .doc-chg:hover { background: #fef3c7; }
+
+/* pagination */
+.tva-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid #f1f5f9; }
+.tva-pager-btns { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.tva-pager .tva-btn-sm { min-width: 34px; }
+
+.tva-old { margin-top: 8px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+
+.tva-missing { margin-top: 3px; font-size: 11.5px; color: #b45309; }
+
+/* archive */
+.tva-archived-toggle { padding: 4px 16px 10px; }
+.tva-sub.archived b { color: #64748b; }
+.tva-archived-tag { color: #64748b !important; font-weight: 600; }
+.tva-archived-banner { margin-top: 8px; background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+.tva-modal-back { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); display: flex; align-items: center; justify-content: center; z-index: 3000; padding: 16px; }
+.tva-modal { background: #fff; border-radius: 12px; width: min(520px, 100%); padding: 18px 20px 4px; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.3); }
+.tva-modal h3 { margin: 0 0 8px; font-size: 17px; }
+.tva-modal p { margin: 0 0 12px; font-size: 13px; line-height: 1.5; }
+.tva-modal-label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 13px; margin-bottom: 12px; }
+.tva-modal-label textarea { font: inherit; font-weight: 400; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; resize: vertical; }
+.tva-modal .tva-actions { padding: 4px 0 16px; }
+.tva-modal .tva-error { margin-bottom: 10px; }
+
+/* period locks */
+.tva-locks-btn { margin: 0 16px 8px; width: calc(100% - 32px); }
+.tva-locks-btn.active { border-color: #2563eb; color: #2563eb; background: #eff6ff; }
+.tva-link { background: none; border: none; padding: 0; color: #2563eb; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600; }
+.tva-link:hover { text-decoration: underline; }
+.tva-lock-choice { display: flex; gap: 10px; align-items: flex-start; margin: 0 18px 16px; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; cursor: pointer; font-size: 13px; }
+.tva-lock-choice.on { border-color: #16a34a; background: #f0fdf4; }
+.tva-lock-choice input { margin-top: 3px; }
+.tva-lock-choice small { display: block; color: #475569; margin-top: 3px; line-height: 1.45; }
+.tva-lockline { margin-top: 8px; padding: 7px 12px; border-radius: 8px; font-size: 13px; }
+.tva-lockline.locked { background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d; }
+.tva-lockline.open { background: #fffbeb; border: 1px solid #fde68a; color: #78350f; }
+.tva-lock-events { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; }
+.tva-unlock-tag { background: #fef3c7; color: #92400e; border-radius: 6px; padding: 1px 7px; font-size: 12px; font-weight: 600; }
+.tva-pill.lock { background: #dcfce7; color: #166534; }
+.tva-pill.unlock { background: #fef3c7; color: #92400e; }
+.tva-locks .tva-error { margin: 0 18px 12px; }
+.tva-lock-form { border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; padding-top: 12px; margin-bottom: 8px; }
+.tva-lock-form .tva-form { grid-template-columns: 2fr 1fr 1fr; }
+.tva-lock-form .tva-actions { padding: 0 18px 14px; display: flex; gap: 8px; justify-content: flex-end; }
+.tva-lock-quick { display: flex; align-items: center; gap: 8px; padding: 0 18px 12px; font-size: 12.5px; font-weight: 600; color: #334155; }
+.tva-lock-quick select { padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 8px; }
+.tva-locks-table tr.lock-open td { background: #fffbeb; }
+.tva-lock-hist td { background: #f8fafc; }
+.tva-lock-hist ul { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.7; }
