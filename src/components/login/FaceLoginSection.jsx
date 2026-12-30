@@ -70,7 +70,14 @@ const FaceLoginSection = ({ onLogin }) => {
     const draw = async () => {
       if (!running) return;
       try {
-        if (cap) {
+        // Prefer drawing from the <video> element (same stream face recognition
+        // uses). On some cameras/drivers ImageCapture.grabFrame() returns black
+        // frames even though the stream is fine, so grabFrame is only a fallback.
+        if (video && canvas && video.readyState >= 2 && video.videoWidth > 0) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          canvas.getContext("2d").drawImage(video, 0, 0);
+        } else if (cap) {
           const bmp = await cap.grabFrame();
           if (canvas && running) {
             canvas.width = bmp.width;
@@ -78,10 +85,6 @@ const FaceLoginSection = ({ onLogin }) => {
             canvas.getContext("2d").drawImage(bmp, 0, 0);
             bmp.close();
           }
-        } else if (video && canvas && video.readyState >= 2) {
-          canvas.width = video.videoWidth;
-          canvas.height = video.videoHeight;
-          canvas.getContext("2d").drawImage(video, 0, 0);
         }
       } catch {}
       if (running) animFrameRef.current = requestAnimationFrame(draw);
